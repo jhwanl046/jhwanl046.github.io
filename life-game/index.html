@@ -721,7 +721,7 @@ function darkTake(p, o, amt){   // 훔치기: 온라인 동시 진행에서는 �
 async function darkOffer(p){
   const go = await ask({title: `${p.name}님 앞에 수상한 사람이 나타났어요`, pend: '갈림길에 선',
     body: '"두 번이나 떨어졌다며? 면접 같은 건 없어. 대신 남의 주머니를 털어야 해." 어둠의 직업 10개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만, 걸리면 벌금과 감옥, 전과가 남아요. 같은 사람을 세 번 털면 무조건 붙잡혀요.',
-    buttons: [{label: '정직하게 다시 도전한다', sub: '정산일마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 10개 중에서 고르기', value: true}]});
+    buttons: [{label: '정직하게 다시 도전한다', sub: '차례 2번마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 10개 중에서 고르기', value: true}]});
   return go ? darkJoin(p) : false;
 }
 async function darkJoin(p){
@@ -752,7 +752,7 @@ async function darkSurrender(p){
   addCash(p, -fine); p.job = null; p.salary = 0; p.rank = 0; p.dv = {}; p.jf = 0;
   const a = addStat(p, 4, 1, true); render();
   log(`${p.name}님이 자수하고 새 출발을 해요 · 벌금 ${fmt(fine)}`); broadcast(`${p.name}님이 자수하고 정직하게 살기로 했어요`, 3000);
-  await ok('자수하고 새 출발!', pickOne(SURR_T) + ' 전과는 늘지 않았어요. 정산일마다 다시 구직에 도전할 수 있어요.', [fxm('벌금 -' + fmt(fine), -1), fxm('직업을 내려놓았어요', 0), a ? fxm('성격 +' + a, 1) : fxm('성격 그대로', 0)]);
+  await ok('자수하고 새 출발!', pickOne(SURR_T) + ' 전과는 늘지 않았어요. 차례 2번마다 다시 구직에 도전할 수 있어요.', [fxm('벌금 -' + fmt(fine), -1), fxm('직업을 내려놓았어요', 0), a ? fxm('성격 +' + a, 1) : fxm('성격 그대로', 0)]);
 }
 async function darkWork(p){
   const d = darkDef(p.job); if (!d) return;
@@ -2285,6 +2285,13 @@ const PM = 1;
 const MS = n => n === 0 ? 0 : Math.sign(n) * Math.max(10, Math.round(Math.abs(n) / 4 / 10) * 10);
 const BIRTH = 100, GIFT = 30, WEDDING = 400, WFAIL = 80, SINGLE = 300;
 const KID_COST = 400, RENT = 550, JOBLESS_PAY = 300, DEBT_RATE = 0.05;
+/* 차례 3번마다 정산일, 차례 2번마다 구직(일자리가 없는 사람만) */
+const PAY_EVERY = 3, HUNT_EVERY = 2;
+async function turnTick(p){
+  p.tn = (p.tn || 0) + 1;
+  if (p.tn % PAY_EVERY === 0) await payday(p);
+  if (p.tn % HUNT_EVERY === 0 && !p.job) await jobHunt(p);
+}
 async function payday(p){
   const parts = []; let net = 0;
   net += p.salary * PM; parts.push((isDark(p) ? '불법 수입 ' : `연봉 ${PM}년치 `) + fmtD(p.salary * PM));
@@ -2298,8 +2305,7 @@ async function payday(p){
   addCash(p, net); render();
   log(`${p.name}님 정산일 · 순 ${fmtD(net)}`);
   await ok(`${p.name}님 정산일이에요`, parts.join(' · '), [fxm('순 ' + fmtD(net), net)]);
-  if (jobless) await jobHunt(p);
-  else if (isDark(p)) await darkWork(p);
+  if (!jobless && isDark(p)) await darkWork(p);
 }
 async function luckyTile(p){
   if (p.cash < 10) { log(`${p.name}님은 투자할 돈이 없어 그냥 지나갔어요.`); await ok('투자 칸', '지갑이 텅 비어서 투자할 돈이 없어요. 구경만 하고 지나가요.'); return; }
@@ -2478,7 +2484,7 @@ async function rollDie(p, what, need){
   return r;
 }
 
-/* 일자리 지원: 마음에 드는 곳을 고르면 확률로 합격해요. 떨어지면 백수가 되고 정산일마다 다시 도전해요. */
+/* 일자리 지원: 마음에 드는 곳을 고르면 확률로 합격해요. 떨어지면 백수가 되고 내 차례 2번마다 다시 도전해요. */
 async function applyJob(p, {title, body, safe, skip}){
   const taken = new Set(G.players.filter(o => o !== p && o.job).map(o => o.job));
   const pool = JOBS.filter(j => !j[2] || (j[2] === 1 && p.degree) || (j[2] === 2 && (p.gr || 0) >= 2)).filter(j => !taken.has(j[0]));
@@ -2505,7 +2511,7 @@ async function applyJob(p, {title, body, safe, skip}){
   p.job = null; p.salary = 0; if (!p.degree) p.jf = (p.jf || 0) + 1; render();   // 대학 없이 연달아 떨어진 횟수
   log(`${p.name}님 ${job} 불합격 (룰렛 ${r} / ${need} 이하 필요)`);
   broadcast(`${p.name}님은 ${job} 면접에서 떨어졌어요.`, 2600);
-  await ok('아쉽게 떨어졌어요', `${pickOne(STORY.jobN)} 정산일마다 다시 도전할 수 있어요. (룰렛 ${r} · ${need} 이하여야 합격)`, []);
+  await ok('아쉽게 떨어졌어요', `${pickOne(STORY.jobN)} 내 차례 2번마다 다시 도전할 수 있어요. (룰렛 ${r} · ${need} 이하여야 합격)`, []);
   if (p.jf === 2 && darkEligible(p)) return darkOffer(p);   // 두 번 떨어지면 어둠의 속삭임이 들려요
   return false;
 }
@@ -2540,7 +2546,7 @@ async function jobStop(p){
     body: (p.gr === 2 ? '박사 학위로 교수의 길까지 열려 있어요.' : p.degree ? '대학을 졸업해서 전문직까지 노릴 수 있어요.' : '곧장 현장에서 일을 배웠어요. 대학을 나와야 하는 직업은 나오지 않아요.') + ' 연봉이 높은 곳일수록 합격 기준이 낮아요.', safe: true});
 }
 async function jobHunt(p){
-  await applyJob(p, {title: `${p.name}님, 구직 중이에요`, body: '백수 상태예요. 이번 정산일에 지원해 볼까요?', skip: true});
+  await applyJob(p, {title: `${p.name}님, 구직 중이에요`, body: '백수 상태예요. 이번 차례에 지원해 볼까요?', skip: true});
 }
 async function marryStop(p){
   const others = G.players.length - 1;
@@ -2650,7 +2656,7 @@ async function careerStop(p){
     if (canAdmit) buttons.push({label: '대학에 진학한다', sub: `룰렛 ${needOf(admitRate(p, prep))} 이하면 합격 · 등록금 대출 ${fmt(tuition)} · 합격하면 대학 시절을 거쳐요`, value: 'deg'});
     buttons.push({label: '바로 취업한다', sub: `취업 지원금 +${fmt(job)} · 곧장 취업 칸으로 가서 면접을 봐요`, value: 'work'});
     if (!retried) buttons.push({label: '재수한다', sub: '학원비 -500만원 · 한 턴 쉬고 학업 +2점 · 합격 기준 +2', value: 'redo'});
-    buttons.push({label: '백수로 지낸다', sub: '쉬면서 능력치 2개 랜덤 상승 · 취업 칸까지 이동 · 정산일마다 구직에 도전해요', value: 'idle'});
+    buttons.push({label: '백수로 지낸다', sub: '쉬면서 능력치 2개 랜덤 상승 · 취업 칸까지 이동 · 차례 2번마다 구직에 도전해요', value: 'idle'});
     const v = await ask({title: `${p.name}님, ${canAdmit ? '졸업이에요. 어떤 길로 갈까요?' : '이제 어떤 길로 갈까요?'}`, pend: '진로를 고르는',
       body: `학업 점수는 ${p.grade}점이에요. 점수가 높을수록 합격 기준 숫자가 올라가고 등록금 대출이 줄어요.`, buttons});
     if (v === 'deg') {
@@ -2877,7 +2883,7 @@ async function doTurn(){
     await animateWheel(r); chk();
     log(`${p.name}님 · 룰렛 ${r}`);
     await politicsEvent(p);
-    if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired) { p.tn = (p.tn || 0) + 1; if (p.tn % 3 === 0) await payday(p); }
+    if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired) await turnTick(p);
     await moveBy(p, r);
     await loveDrift(p);
     await gateEnd(p);
@@ -3141,7 +3147,7 @@ async function roundBody(p, r){
     } else {
       if (!(r >= 1 && r <= 10)) r = 1 + Math.floor(Math.random() * 10);
       await politicsEvent(p);
-      if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired) { p.tn = (p.tn || 0) + 1; if (p.tn % 3 === 0) await payday(p); }
+      if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired) await turnTick(p);
       await moveBy(p, r);
       await loveDrift(p);
       await gateEnd(p);
@@ -4097,7 +4103,7 @@ const RULES = '<div class="rules">' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 15턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
   '<li>취업·결혼·집 대출은 룰렛을 한 번 더 돌려 <b>기준 숫자 이하</b>면 성공이에요.</li>' +
-  '<li><b>정산일</b>은 내 차례 3번마다예요. 연봉이 들어오고 지출(주거비·양육비·이자)이 함께 나가요.</li>' +
+  '<li><b>정산일</b>은 내 차례 3번마다예요. 연봉이 들어오고 지출(주거비·양육비·이자)이 함께 나가요. 일자리가 없으면 <b>내 차례 2번마다</b> 구직에 도전해요.</li>' +
   '<li>돈이 모자라면 빚이 되고, 정산일마다 5% 이자가 붙어요. 차례에 \'빚 갚기\'로 갚아요.</li>' +
   '<li>결혼하면 맞벌이 수입이 생겨요. 양육비는 아이가 태어난 뒤 정산일 2번 동안만, 1명당 400만원씩 나가요. 아이는 내 차례가 3번 지나면 성인이 되어 무작위 직업을 갖고, 그 뒤로 3번마다 연봉의 10~15%를 용돈으로 줘요.</li>' +
   '<li>집은 반지하·원룸·빌라·주택·아파트·고급 아파트(3억)·펜트하우스(6억)·대저택(10억) 8등급이에요. 돈이 넉넉하면 사건 칸에서 더 좋은 집으로 이사할 수 있어요 (지금 집은 시세로 팔려요). 사면 시세가 자산이 되고 정산일마다 관리비가 나가요 (고급 주택일수록 관리비가 커요). 고급 주택은 사는 순간 시세가 구입가보다 조금 낮아요. 임대는 아파트까지만 가능하고, 등급이 높을수록 주거비가 많이 나가요.</li></ul>' +
