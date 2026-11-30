@@ -299,6 +299,31 @@ body.ingame #game[data-tab="chat"] .chatsec{display:flex;flex-direction:column}
 body.ingame #log{max-height:none}
 body.ingame #chatlist{flex:1;min-height:0;height:auto}
 body.ingame #chatform{flex:none}
+/* 온라인에서는 진행 기록을 없애고 아래를 모두 채팅으로 써요 */
+body.ingame #game:not(.solo) .logsec{display:none!important}
+#game:not(.solo) #gtabs [data-tab="log"]{display:none}
+/* 다른 사람의 선택지와 선택 결과 카드 */
+.lvcard{position:fixed;inset:0;z-index:48;display:grid;place-items:center;padding:16px;pointer-events:none}
+.lvcard[hidden]{display:none}
+.lvc{pointer-events:auto;position:relative;width:min(440px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:18px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.38);animation:lvIn .18s ease-out}
+@keyframes lvIn{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.lvc-x{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink2);font-size:18px;line-height:1}
+.lvc-h{font-size:13px;color:var(--ink2);padding-right:34px} .lvc-h b{color:var(--ink)}
+.lvc-t{font-size:18px;font-weight:800;margin:4px 0 6px;word-break:keep-all;overflow-wrap:anywhere;padding-right:30px}
+.lvc-b{font-size:15px;line-height:1.55;margin-bottom:10px;word-break:keep-all;overflow-wrap:anywhere}
+.lvc-f{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.lvc-f .chip{font-size:12px}
+.lvc-o{display:grid;gap:8px}
+.lvc-opt{padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);word-break:keep-all;overflow-wrap:anywhere}
+.lvc-opt b{display:block;font-size:15px} .lvc-opt small{display:block;color:var(--ink2);font-size:12.5px;margin-top:1px}
+.lvc-opt.on{background:var(--accent);color:var(--accent-ink);border-color:transparent} .lvc-opt.on small{color:inherit;opacity:.85}
+.lvc-opt.off{opacity:.45}
+.lvc-n{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.45}
+.lvc-n li::before{content:"→ ";color:var(--ink2)}
+.lvc-bar{height:4px;border-radius:4px;background:var(--rule);margin-top:12px;overflow:hidden}
+.lvc-bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:lvBar 10s linear forwards}
+.lvc-bar.wait i{animation:none;opacity:.35}
+@keyframes lvBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .pcard{padding:6px 10px}
 .pcard.dense{padding:4px 10px;gap:0 10px}
 .pcard.dense .dot{width:28px;height:28px;font-size:13px}
@@ -322,6 +347,7 @@ body.ingame #chatform{flex:none}
   body.ingame #game[data-tab] .logsec{grid-area:log;display:block}
   body.ingame #game[data-tab] .chatsec{grid-area:chat;display:flex;flex-direction:column}
   body.ingame #game.solo .logsec{grid-column:1 / 3}
+  body.ingame #game:not(.solo){grid-template-areas:"board board side" "chat chat side";grid-template-rows:minmax(0,1fr) clamp(170px,30dvh,270px)}
   body.ingame .logsec h2,body.ingame .chatsec h2{display:none}
   body.ingame .logsec,body.ingame .chatsec{padding:8px 12px}
 }
@@ -488,6 +514,7 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
 
 <div class="modal" id="draw" hidden style="z-index:45"><div class="sheet"><h2 id="dt"></h2><p class="body" id="ds"></p><div class="dcards" id="dcards"></div><p class="body" id="dord" style="margin:14px 0 0;font-weight:700"></p></div></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt"><div class="sheet" id="sheet"></div></div>
+<div class="lvcard" id="lvcard" hidden role="status" aria-live="polite"><div class="lvc"><button type="button" class="lvc-x" id="lvx" aria-label="닫기">×</button><div class="lvc-h"></div><div class="lvc-t"></div><div class="lvc-b"></div><div class="lvc-f"></div><div class="lvc-o"></div><ul class="lvc-n"></ul><div class="lvc-bar wait"><i></i></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 <div id="net" hidden title="다른 플레이어와 주고받는 응답 시간이에요" aria-live="off"></div>
 
@@ -941,7 +968,7 @@ function ask({title, body = '', html = '', fx = [], buttons, pend}){
     h += '<div class="opts">' + buttons.map((b, i) =>
       `<button type="button" class="opt ${b.primary ? 'primary' : ''}" data-i="${i}" ${b.disabled ? 'disabled' : ''}><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('') + '</div>';
     sheet.innerHTML = h;
-    const lv = {t: title, b: body.slice(0, 110), o: buttons.length > 1 ? buttons.slice(0, 6).map(b => String(b.label).slice(0, 16)) : [], f: fx.slice(0, 6).map(f => ({t: String(f.t).slice(0, 18), k: f.k || ''})), c: -1};
+    const lv = {t: title, b: body.slice(0, 220), o: buttons.length > 1 ? buttons.slice(0, 6).map(b => String(b.label).slice(0, 40)) : [], s: buttons.length > 1 ? buttons.slice(0, 6).map(b => String(b.sub || '').slice(0, 60)) : [], f: fx.slice(0, 6).map(f => ({t: String(f.t).slice(0, 18), k: f.k || ''})), c: -1};
     emitLive(lv);
     modal.hidden = false;
     const first = sheet.querySelector('.opt:not(:disabled)'); if (first) first.focus();
@@ -951,7 +978,7 @@ function ask({title, body = '', html = '', fx = [], buttons, pend}){
       if (!b || b.disabled) return;
       modal.hidden = true; sheet.onclick = null; pendingReject = null;
       if (G) G.pending = '';
-      if (lv.o.length) emitLive(Object.assign({}, lv, {c: +b.dataset.i}));
+      if (lv.o.length) { const res = Object.assign({}, lv, {c: +b.dataset.i}); emitLive(res); setTimeout(() => { if (G && rm && MODE === 'online') rm.emit('ev', {g: G.gid, k: 'live', l: res}).catch(() => {}); }, 700); }
       if (G && buttons.length > 1) {
         const who = G.players[G.turn], msg = `${who.name}님의 선택 · ${buttons[+b.dataset.i].label}`;
         log(msg);
@@ -971,6 +998,32 @@ function emitLive(l){
 function note(text){
   const l = {n: ((G && G.players[G.turn]) || {}).name || '', t: String(text).slice(0, 110), b: '', o: [], f: [], c: -1, nt: 1};
   emitLive(l); renderLive(l, true);
+}
+/* 다른 사람이 받은 선택지와 고른 결과를 결과창 카드로 보여 주고, 고른 뒤 10초 뒤에 닫아요 */
+let lvT = 0, lvKey = '', lvDone = false;
+function hideLiveCard(){ clearTimeout(lvT); lvT = 0; lvKey = ''; lvDone = false; const c = document.getElementById('lvcard'); if (c) c.hidden = true; }
+function showLiveCard(l){
+  const c = document.getElementById('lvcard'); if (!c || !l || !l.o || !l.o.length) return;
+  const key = (l.n || '') + '|' + (l.t || '') + '|' + (l.b || '') + '|' + l.o.join('/');
+  const done = l.c >= 0;
+  if (done && lvDone && key === lvKey && !c.hidden) return;   // 같은 결과를 또 받으면 무시
+  lvKey = key; lvDone = done;
+  const sub = Array.isArray(l.s) ? l.s : [];
+  c.querySelector('.lvc-h').innerHTML = `<b>${esc(l.n || '')}</b>님 · ${done ? '선택 완료' : '고민 중'}`;
+  c.querySelector('.lvc-t').textContent = l.t || '';
+  c.querySelector('.lvc-b').textContent = l.b || ''; c.querySelector('.lvc-b').hidden = !l.b;
+  const f = c.querySelector('.lvc-f'); f.innerHTML = (l.f || []).map(x => `<span class="chip ${esc(x.k || '')}">${esc(x.t)}</span>`).join(''); f.hidden = !(l.f || []).length;
+  c.querySelector('.lvc-o').innerHTML = l.o.map((x, i) => `<div class="lvc-opt${done ? (l.c === i ? ' on' : ' off') : ''}"><b>${done && l.c === i ? '✓ ' : ''}${esc(x)}</b>${sub[i] ? `<small>${esc(sub[i])}</small>` : ''}</div>`).join('');
+  c.querySelector('.lvc-n').innerHTML = '';
+  const bar = c.querySelector('.lvc-bar'); bar.classList.toggle('wait', !done);
+  const bi = bar.querySelector('i'); bi.style.animation = 'none'; void bi.offsetWidth; bi.style.animation = '';
+  c.hidden = false;
+  clearTimeout(lvT); lvT = setTimeout(hideLiveCard, done ? 10000 : 90000);
+}
+function liveCardNote(text){
+  const c = document.getElementById('lvcard'); if (!c || c.hidden || !lvDone) return;
+  const ul = c.querySelector('.lvc-n'); if (ul.children.length >= 4) return;
+  const li = document.createElement('li'); li.textContent = String(text).slice(0, 110); ul.append(li);
 }
 function renderLive(l, force){
   const el = document.getElementById('live'); if (!el) return;
@@ -1171,6 +1224,7 @@ function animateWheel(r, need){
 /* ---------- 화면 갱신 ---------- */
 function showScreen(name){
   ['home','connect','lobby','setup','game','result'].forEach(id => { $('#' + id).hidden = id !== name; });
+  if (name !== 'game') hideLiveCard();
   $('#codeChip').hidden = !(MODE === 'online' && CODE && name !== 'home');
   $('#codeChip').textContent = '방 코드 ' + CODE;
   $('#exitBtn').hidden = !(name === 'game' || name === 'result');
@@ -1248,7 +1302,7 @@ function fitBoard(){
   const want = w / cols * 4.4 + 14, cap = window.innerHeight - 56 - 260;
   box.style.height = Math.round(Math.max(150, Math.min(want, cap))) + 'px';
 }
-function render(){ if (!G) return; $('#game').classList.toggle('solo', MODE !== 'online'); fitBoard(); $('#chattab').hidden = MODE !== 'online'; if ($('#game').dataset.tab === 'chat' && MODE !== 'online') setGameTab('log'); renderDraw(); renderPlayers(); renderTurn(); renderLog(); placeTokens(); followTurn(); if ($('#chatsec').hidden !== (MODE !== 'online')) renderChat(); }
+function render(){ if (!G) return; $('#game').classList.toggle('solo', MODE !== 'online'); fitBoard(); $('#chattab').hidden = MODE !== 'online'; if ($('#game').dataset.tab === 'chat' && MODE !== 'online') setGameTab('log'); if ($('#game').dataset.tab === 'log' && MODE === 'online') setGameTab('players'); renderDraw(); renderPlayers(); renderTurn(); renderLog(); placeTokens(); followTurn(); if ($('#chatsec').hidden !== (MODE !== 'online')) renderChat(); }
 
 /* ---------- 카드·칸 처리 ---------- */
 const fxm = (label, n) => ({t: label, k: n > 0 ? 'pos' : n < 0 ? 'neg' : ''});
@@ -2618,7 +2672,10 @@ function onEv(m){
   }
   if (d.k === 'log') { G.log.unshift(String(d.t)); if (G.log.length > 40) G.log.length = 40; renderLog(); }
   else if (d.k === 'toast') showToast(String(d.t), d.ms || 2400);
-  else if (d.k === 'live') renderLive(d.l);
+  else if (d.k === 'live') {
+    if (d.l && d.l.o && d.l.o.length) { showLiveCard(d.l); renderLive(null); }
+    else { if (d.l && d.l.nt) liveCardNote(d.l.t); renderLive(d.l); }
+  }
 }
 const SEXES = [['m','남'],['f','여']], SEXMARK = {m:'♂', f:'♀'};
 const safeSex = v => v === 'f' ? 'f' : 'm';
@@ -3005,6 +3062,7 @@ function bind(){
   $('#spin').addEventListener('click', doTurn);
   $('#skipBtn').addEventListener('click', () => forceSkip());
   $('#forceBtn').addEventListener('click', hostForceNext);
+  $('#lvx').addEventListener('click', hideLiveCard);
   $('#startOnline').addEventListener('click', hostStart);
   $('#leaveLobby').addEventListener('click', () => leaveRoom());
   $('#seats').addEventListener('change', e => {
