@@ -1574,7 +1574,7 @@ function lawHint(p, law){
 async function politicsEvent(p){
   if (p.job !== '국회의원' || p.retired) return;
   const rk = p.rank || 0;
-  if (Math.random() > (rk >= 2 ? 0.8 : 0.3 + rk * 0.1)) return;   // 국회의원 30% · 당 대표 40% · 대통령 80% (임기가 짧아서 더 자주)
+  if (Math.random() > (rk >= 2 ? 0.53 : 0.3 + rk * 0.1)) return;   // 국회의원 30% · 당 대표 40% · 대통령 53% (임기 15턴 동안 평균 8번)
   const who = jobTitle(p), opts = shuffle(LAWS.slice()).slice(0, 4);   // 법률 30개 중 서로 다른 4개가 안건으로 올라와요
   broadcast(`${who} ${p.name}님이 통과시킬 법률을 고르고 있어요`, 2400);
   const i = await ask({title: `${who} ${p.name}님, 어떤 법률을 통과시킬까요?`, pend: '법률을 고르는',
