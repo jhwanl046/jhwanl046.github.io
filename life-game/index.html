@@ -973,9 +973,9 @@ function lookSvg(sex, ci, hr, ac, sz, ot){
   return `<svg viewBox="-62 -80 124 132" width="${sz || 44}" height="${Math.round((sz || 44) * 132 / 124)}" aria-hidden="true">${tokenArt(sex, `var(--p${ci})`, hr, ac, f, ot)}</svg>`;
 }
 const lookOpts = (names, sel) => names.map((n, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`).join('');
-const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot'];
+const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp'];
 const PALWAYS = new Set(['id','name','color','pos','cash','pr','sex']);
-const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0});
+const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false});
 function packG(g){
   const o = Object.assign({}, g, {pk: 1});
   const df = pdef();
@@ -1328,6 +1328,8 @@ function renderPlayers(){
     if (p.love && p.pt) tags.push(`<span class="tag">연애 중 · ${ptInfo(p.pt).name}</span>`);
     if (p.spouse) tags.push(`<span class="tag">결혼${p.pt ? ' · ' + ptInfo(p.pt).name + '(' + ptInfo(p.pt).job + ')' : ''}</span>`);
     if (p.kids) { const ad = (p.kl || []).filter(k => k[1] >= 0).length; tags.push(`<span class="tag">자녀 ${p.kids}명${ad ? ' (성인 ' + ad + ')' : ''}</span>`); }
+    if (p.job === '국회의원' && (p.rank || 0) >= 2 && !p.retired) tags.push(`<span class="tag">대통령 임기 ${Math.max(0, p.pn || 0)}/${PRES_TURNS}턴</span>`);
+    if (p.fp) tags.push('<span class="tag">전직 대통령</span>');
     if (p.house) tags.push(`<span class="tag">${esc(p.house.name)} · 시세 ${fmt(p.house.value)}</span>`);
     else if (p.rt >= 0 && HOUSES[p.rt]) tags.push(`<span class="tag">임대 ${HOUSES[p.rt].name}</span>`);
     if ((G.rd ? i === mine : isCur) && canAct() && p.debt > 0 && p.cash > 0) tags.push(`<button type="button" class="mini" data-repay="${p.id}">빚 갚기</button>`);
@@ -1472,53 +1474,141 @@ async function promoTile(p){
   const r = await rollDie(p, '승진 심사', need);
   if (r <= need) {
     p.rank = rk + 1;
+    if (p.job === '국회의원' && p.rank === 2) p.pn = -1;   // 대통령 임기 시작 (당선된 턴은 세지 않아요)
     const ns = tr ? Math.max(Math.round(p.salary * 1.15), tr[p.rank][1]) : Math.round(p.salary * (p.rank === 1 ? 1.3 : 1.35) / 10) * 10, d = ns - p.salary;
     p.salary = ns; render();
     const title = jobTitle(p), story = (tr && ND.TITLE_STORY[title]) ? pickOne(ND.TITLE_STORY[title]) : tr ? pickOne(ND.PROMO_OK) : pickOne(ND.GENERIC_UP[String(p.rank)]);
     log(`${p.name}님 승진 · ${title}`); broadcast(`${p.name}님이 ${title}이(가) 되었어요 · 연봉 ${fmtD(d)}`, 3200);
-    await ok(`${title}이(가) 되었어요!`, `${story} (룰렛 ${r} · ${need} 이하면 성공)`, [fxm('연봉 ' + fmtD(d), 1)]);
+    await ok(`${title}이(가) 되었어요!`, `${story} (룰렛 ${r} · ${need} 이하면 성공)${p.job === '국회의원' && p.rank === 2 ? ` 대통령 임기는 ${PRES_TURNS}턴이에요. 임기가 끝나면 대학 없이 갈 수 있는 직업 중 하나를 골라 은퇴할 때까지 일해요.` : ''}`, [fxm('연봉 ' + fmtD(d), 1)]);
   } else {
     log(`${p.name}님 승진 실패`); broadcast(`${p.name}님은 승진 심사에서 떨어졌어요.`, 2400);
     await ok('승진 심사에서 떨어졌어요', `${pickOne(ND.PROMO_FAIL)} (룰렛 ${r} · ${need} 이하여야 성공)`, []);
   }
 }
+/* 국회의원·당 대표·대통령이 되면 법률 30개 중 무작위 4개가 안건으로 올라오고, 그중 하나를 골라 통과시켜요. 효과는 모든 플레이어에게 똑같이 적용돼요. */
+const LOWSAL = 4500, HIGHSAL = 6000, PRES_TURNS = 15;
+const LAWS = [
+  {h:'출산 장려법', rule:'kids2', d:'자녀가 2명 이상인 사람에게 지원금', t:'자녀가 둘 이상인 가정에 출산 장려금이 지급돼요.'},
+  {h:'다자녀 지원법', rule:'kids3', d:'자녀가 3명 이상인 사람에게 큰 지원금', t:'세 자녀 이상 가정에 큰 지원금이 지급돼요.'},
+  {h:'복지 확대법', rule:'kidcash', d:'자녀 1명당 지원금', t:'자녀가 있는 가정은 자녀 한 명당 지원금을 받아요.'},
+  {h:'신혼부부 지원법', rule:'newly', d:'결혼한 사람에게 지원금', t:'결혼한 부부에게 신혼 지원금이 지급돼요.'},
+  {h:'1인 가구 지원법', rule:'single', d:'결혼하지 않은 사람에게 지원금', t:'혼자 사는 사람들에게 생활 지원금이 지급돼요.'},
+  {h:'월세 지원법', rule:'rent', d:'내 집이 없는 사람에게 지원금', t:'내 집이 없는 사람에게 월세 지원금이 지급돼요.'},
+  {h:'청년 일자리 법', rule:'jobless', d:'백수에게 구직 지원금', t:'일자리가 없는 사람들에게 구직 지원금이 지급돼요.'},
+  {h:'등록금 감면법', rule:'tuition', d:'빚이 있는 대졸자의 빚 감면', t:'대졸자의 학자금 빚이 줄어들어요.'},
+  {h:'세금 인하법', rule:'taxcut', d:'직장이 있는 사람에게 환급금', t:'직장이 있는 사람들이 세금을 돌려받아요.'},
+  {h:'근로 장려금법', rule:'eitc', d:`연봉 ${fmt(LOWSAL)} 이하 직장인에게 지원금`, t:'소득이 낮은 직장인에게 장려금이 지급돼요.'},
+  {h:'최저임금 인상법', rule:'minwage', d:`연봉 ${fmt(LOWSAL)} 이하 직장인의 연봉이 200만원 올라요 (계속 유지)`, t:'낮은 연봉을 받던 직장인들의 연봉이 올랐어요.'},
+  {h:'고소득자 특별세', rule:'hightax', d:`연봉 ${fmt(HIGHSAL)} 이상 직장인은 세금을 내요`, t:'고소득자에게 특별세가 부과돼요.'},
+  {h:'연구 개발 지원법', rule:'rnd', d:'대졸 직장인에게 지원금', t:'대졸 직장인에게 연구 개발 지원금이 지급돼요.'},
+  {h:'기술 인재 육성법', rule:'tech', d:'대학을 나오지 않은 직장인에게 지원금', t:'현장에서 일하는 기술 인재에게 지원금이 지급돼요.'},
+  {h:'주 4일 근무제법', rule:'worktime', d:'직장인은 체력과 유머가 올라요', t:'주 4일 근무가 시작돼 직장인들의 얼굴이 밝아졌어요.'},
+  {h:'노인 복지법', rule:'elder', d:'은퇴한 사람에게 지원금', t:'은퇴한 어르신들에게 복지 수당이 지급돼요.'},
+  {h:'연금 개혁법', rule:'pension', d:'은퇴한 사람은 받고, 일하는 사람은 조금 내요', t:'연금이 개혁돼 은퇴자는 더 받고 일하는 세대는 조금 더 내요.'},
+  {h:'이자 감면법', rule:'interest', d:'빚이 있는 사람의 빚 20% 감면', t:'이자가 감면돼 빚이 줄어들어요.'},
+  {h:'대사면', rule:'debt', d:'빚이 있는 사람의 빚을 크게 감면', t:'특별 대사면으로 모든 사람의 빚이 크게 줄어들어요.'},
+  {h:'전 국민 재난 지원금', rule:'allcash', d:'모든 사람에게 지원금', t:'모든 사람에게 재난 지원금이 지급돼요.'},
+  {h:'부동산 활성화법', rule:'houseup', d:'집을 가진 사람의 집값 +10%', t:'부동산이 활기를 띠어 집값이 10% 올라요.'},
+  {h:'부동산 규제법', rule:'housedown', d:'집을 가진 사람의 집값 -8%', t:'부동산 규제로 집값이 8% 내려가요. 월세 사는 사람들이 웃어요.'},
+  {h:'재산세 강화법', rule:'proptax', d:'집을 가진 사람은 세금을 내요', t:'집을 가진 사람에게 재산세가 더 부과돼요.'},
+  {h:'재산세 감면법', rule:'propcut', d:'집을 가진 사람에게 환급금', t:'집을 가진 사람이 재산세를 돌려받아요.'},
+  {h:'건강 증진법', rule:'health', d:'모든 사람의 체력 상승', t:'국가대표 체조가 시작돼 모든 사람의 체력이 올라요.'},
+  {h:'교육 개혁법', rule:'edu', d:'모든 사람의 지능 상승', t:'교육 개혁으로 모든 사람의 지능이 올라요. 학생들은 울고 있어요.'},
+  {h:'예술 진흥법', rule:'art', d:'모든 사람의 센스 상승', t:'거리마다 버스킹이 늘어 모든 사람의 센스가 올라요.'},
+  {h:'미용 산업 육성법', rule:'looks', d:'모든 사람의 외모 상승', t:'미용 산업이 꽃피어 모든 사람의 외모가 올라요.'},
+  {h:'인성 교육 진흥법', rule:'kind', d:'모든 사람의 성격 상승', t:'인성 교육이 확대돼 모든 사람의 성격이 올라요.'},
+  {h:'코미디 진흥법', rule:'humor', d:'모든 사람의 유머 상승', t:'웃음 문화가 퍼져 모든 사람의 유머가 올라요.'}
+];
 function applyLaw(rule){
   const res = [], me = G.rd ? myP() : null;
   if (G.rd) rdAll('L', rule);   // 동시 진행: 다른 사람에게는 방장이 라운드가 끝날 때 적용해요
   G.players.forEach(o0 => {
     const o = (G.rd && o0 !== me) ? clone(o0) : o0;   // 다른 사람은 복사본으로 결과 문구만 계산해요
-    const add = (n, label) => { addCash(o, n); res.push(`${o.name} ${fmtD(n)}`); };
+    const add = n => { addCash(o, n); res.push(`${o.name} ${fmtD(n)}`); };
+    const stat = (i, nm) => { const a = addStat(o, i, 1); if (a) res.push(`${o.name} ${nm} +${a}`); };
+    const works = !!o.job && !o.retired && o.pos >= JOB_STOP;
     if (rule === 'kids2') { if (o.kids >= 2) add(MS(500)); }
+    else if (rule === 'kids3') { if (o.kids >= 3) add(MS(1000)); }
+    else if (rule === 'kidcash') { if (o.kids > 0) add(MS(300) * o.kids); }
+    else if (rule === 'newly') { if (o.spouse) add(MS(400)); }
+    else if (rule === 'single') { if (!o.spouse && o.pos >= JOB_STOP) add(MS(200)); }
     else if (rule === 'rent') { if (!o.house && o.pos >= JOB_STOP) add(MS(200)); }
     else if (rule === 'jobless') { if (!o.job && o.pos >= JOB_STOP) add(MS(400)); }
     else if (rule === 'tuition') { if (o.degree && o.debt > 0) { const d = Math.min(MS(500), o.debt); o.debt -= d; res.push(`${o.name} 빚 -${fmt(d)}`); } }
     else if (rule === 'taxcut') { if (o.job) add(MS(300)); }
+    else if (rule === 'eitc') { if (works && o.salary <= LOWSAL) add(MS(400)); }
+    else if (rule === 'minwage') { if (works && o.salary <= LOWSAL) { o.salary += 200; res.push(`${o.name} 연봉 +200만원`); } }
+    else if (rule === 'hightax') { if (works && o.salary >= HIGHSAL) add(-MS(500)); }
+    else if (rule === 'rnd') { if (works && o.degree) add(MS(300)); }
+    else if (rule === 'tech') { if (works && !o.degree) add(MS(300)); }
+    else if (rule === 'worktime') { if (works) { stat(0, '체력'); stat(5, '유머'); } }
+    else if (rule === 'elder') { if (o.retired) add(MS(600)); }
+    else if (rule === 'pension') { if (o.retired) add(MS(400)); else if (works) add(-MS(150)); }
+    else if (rule === 'interest') { if (o.debt > 0) { const d = Math.min(o.debt, Math.max(10, Math.round(o.debt * 0.2 / 10) * 10)); o.debt -= d; res.push(`${o.name} 빚 -${fmt(d)}`); } }
+    else if (rule === 'debt') { if (o.debt > 0) { const d = Math.min(1000, o.debt); o.debt -= d; res.push(`${o.name} 빚 -${fmt(d)}`); } }
+    else if (rule === 'allcash') add(MS(500));
     else if (rule === 'houseup') { if (o.house) { o.house.value = Math.round(o.house.value * 1.1); res.push(`${o.name} 집값 +10%`); } }
     else if (rule === 'housedown') { if (o.house) { o.house.value = Math.round(o.house.value * 0.92); res.push(`${o.name} 집값 -8%`); } }
-    else if (rule === 'health') { if (addStat(o, 0, 1)) res.push(`${o.name} 체력 +1`); }
-    else if (rule === 'edu') { if (addStat(o, 2, 1)) res.push(`${o.name} 지능 +1`); }
-    else if (rule === 'art') { if (addStat(o, 1, 1)) res.push(`${o.name} 센스 +1`); }
-    else if (rule === 'allcash') add(MS(500));
-    else if (rule === 'debt') { if (o.debt > 0) { const d = Math.min(1000, o.debt); o.debt -= d; res.push(`${o.name} 빚 -${fmt(d)}`); } }
-    else if (rule === 'crisis') add(MS(-300));
-    else if (rule === 'kidcash') { if (o.kids > 0) add(MS(300) * o.kids); }
+    else if (rule === 'proptax') { if (o.house) add(-MS(300)); }
+    else if (rule === 'propcut') { if (o.house) add(MS(300)); }
+    else if (rule === 'health') stat(0, '체력');
+    else if (rule === 'art') stat(1, '센스');
+    else if (rule === 'edu') stat(2, '지능');
+    else if (rule === 'looks') stat(3, '외모');
+    else if (rule === 'kind') stat(4, '성격');
+    else if (rule === 'humor') stat(5, '유머');
   });
   return res;
 }
 /* 법안 효과를 한 사람에게만 적용해요 (동시 진행에서 방장이 사용) */
 function lawOn(rule, o){ const keep = G.players; G.players = [o]; try { applyLawNoRd(rule); } finally { G.players = keep; } }
 function applyLawNoRd(rule){ const rd = G.rd; G.rd = null; try { return applyLaw(rule); } finally { G.rd = rd; } }
+/* 법률을 통과시키기 전에 효과를 미리 계산해요 (복사본에만 적용하니 실제 기록은 바뀌지 않아요) */
+function lawRes(rule, o){ const c = clone(o), keep = G.players; G.players = [c]; try { return applyLawNoRd(rule); } finally { G.players = keep; } }
+function lawHint(p, law){
+  const strip = (o, t) => t.indexOf(o.name + ' ') === 0 ? t.slice(o.name.length + 1) : t;
+  const mine = lawRes(law.rule, p).map(t => strip(p, t));
+  const n = G.players.filter(o => o !== p && !o.finished && lawRes(law.rule, o).length).length;
+  return `${law.d} · 나: ${mine.length ? mine.join(', ') : '해당 없음'} · 다른 사람 ${n}명 영향`;
+}
 async function politicsEvent(p){
   if (p.job !== '국회의원' || p.retired) return;
   const rk = p.rank || 0;
   if (Math.random() > 0.3 + rk * 0.1) return;
-  const pool = ND.LAWS.filter(l => l.tier <= rk && (rk < 2 || l.tier >= 1));
-  const law = pickOne(pool), res = applyLaw(law.rule);
+  const who = jobTitle(p), opts = shuffle(LAWS.slice()).slice(0, 4);   // 법률 30개 중 서로 다른 4개가 안건으로 올라와요
+  broadcast(`${who} ${p.name}님이 통과시킬 법률을 고르고 있어요`, 2400);
+  const i = await ask({title: `${who} ${p.name}님, 어떤 법률을 통과시킬까요?`, pend: '법률을 고르는',
+    body: `법률 ${LAWS.length}개 중 네 가지가 안건으로 올라왔어요. 하나를 고르면 바로 통과되고 모든 플레이어에게 똑같이 적용돼요. 나에게 어떤 영향이 있는지 미리 보여 드려요.`,
+    buttons: opts.map((l, k) => ({label: l.h, sub: lawHint(p, l), value: k, primary: k === 0}))});
+  const law = opts[i] || opts[0], res = applyLaw(law.rule);
   render();
-  const who = jobTitle(p);
   log(`${who} ${p.name}님이 ${law.h}을(를) 통과시켰어요.`);
-  broadcast(`${who} ${p.name}님 · ${law.h}: ${law.text.replace(/^[^!]*!\s*/, '')}${res.length ? ' (' + res.join(', ') + ')' : ' (해당자가 없었어요)'}`, 4200);
-  await ok(`${law.h} 통과!`, `${law.text} ${res.length ? '' : '이번에는 해당하는 사람이 없어 조용히 지나갔어요.'}`, res.slice(0, 8).map(t => ({t, k: ''})));
+  broadcast(`${who} ${p.name}님 · ${law.h}: ${law.t}${res.length ? ' (' + res.join(', ') + ')' : ' (해당자가 없었어요)'}`, 4200);
+  await ok(`${law.h} 통과!`, `${law.t} ${res.length ? '' : '이번에는 해당하는 사람이 없어 조용히 지나갔어요.'}`, res.slice(0, 8).map(t => ({t, k: ''})));
+}
+/* 대통령 임기는 15턴이에요. 임기가 끝나면 대학 없이 갈 수 있는 직업 중 하나를 골라, 승진을 한 번 한 직급으로 은퇴할 때까지 일해요. */
+const r1Sal = j => TRACKS[j[0]] ? TRACKS[j[0]][1][1] : Math.round(j[1] * 1.3 / 10) * 10;
+const r1Name = j => TRACKS[j[0]] ? TRACKS[j[0]][1][0] : '수석 ' + j[0];
+async function presTick(p){
+  if (!p || p.job !== '국회의원' || (p.rank || 0) < 2 || p.retired) return;
+  p.pn = (p.pn || 0) + 1;
+  if (p.pn >= PRES_TURNS) await presRetire(p);
+}
+async function presRetire(p){
+  const taken = new Set(G.players.filter(o => o !== p && o.job).map(o => o.job));
+  let pool = JOBS.filter(j => !j[2] && !taken.has(j[0]));   // 대학 학위가 필요 없는 직업, 다른 사람이 가진 직업은 빼요
+  const elig = pool.filter(j => jobOk(p, j));
+  pool = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => r1Sal(b) - r1Sal(a));
+  if (!pool.length) pool = [PART_JOB];
+  broadcast(`${p.name}님의 대통령 임기가 끝났어요`, 2600); log(`${p.name}님의 대통령 임기(${PRES_TURNS}턴)가 끝났어요.`);
+  const k = await ask({title: `${p.name}님, 대통령 임기가 끝났어요`, pend: '새 직업을 고르는',
+    body: `${PRES_TURNS}턴의 임기를 마치고 물러났어요. 대학 없이 갈 수 있는 직업 중 하나를 골라요. 승진을 한 번 한 직급으로 시작하고, 은퇴할 때까지 이 직업을 유지해요. 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`,
+    buttons: pool.map((j, i) => ({label: r1Name(j), sub: `${j[0]} · 연봉 ${fmt(r1Sal(j))} · 필요 ${reqText(j)}`, value: i, primary: i === 0}))});
+  const j = pool[k] || pool[0];
+  p.job = j[0]; p.rank = 1; p.salary = r1Sal(j); p.pn = 0; p.fp = true; render();
+  const title = jobTitle(p);
+  log(`${p.name}님은 대통령 임기를 마치고 ${title}이(가) 되었어요.`); broadcast(`${p.name}님이 전직 대통령으로서 ${title}이(가) 되었어요 · 연봉 ${fmt(p.salary)}`, 3200);
+  await ok(`${title}이(가) 되었어요!`, `대통령 임기를 마치고 ${j[0]}의 길을 걷기로 했어요. 은퇴할 때까지 이 직업을 유지해요.`, [{t: '직업 ' + title, k: ''}, {t: '연봉 ' + fmt(p.salary), k: ''}]);
 }
 /* 갈림길 사건: 이야기 속에서 선택지를 고르면 결과가 달라져요. 결과가 여럿이면 운에 따라 하나가 나와요.
    s: '체1 센-1' (체력·센스·지능·외모·성격·유머), m: 만원, p: 능력치 무작위 상승 횟수, g: 학업, skip: 쉬는 턴, raise: 연봉 비율 */
@@ -2499,6 +2589,7 @@ async function tickKids(p){
 }
 async function finishTurn(){
   await tickKids(G.players[G.turn]);
+  await presTick(G.players[G.turn]);
   advanceTurn();
   await commit();
 }
@@ -2834,6 +2925,7 @@ async function roundBody(p, r){
     }
   }
   await tickKids(p);
+  await presTick(p);
   rdMine.fin = true; rdSendPu(); render();
 }
 async function runRound(fn){
@@ -2841,7 +2933,7 @@ async function runRound(fn){
   let aborted = false, crashed = false;
   try { await fn(); }
   catch (e) { if (e !== ABORT) { crashed = true; try { console.error(e); } catch (x) {} } else aborted = true; }
-  finally { acting = false; renderLive(null); }
+  finally { acting = false; renderLive(null); if (rdsS) rdsFoot(); }   // 내 진행이 끝나면 정리 카드의 '룰렛 돌리기' 버튼도 바로 나타나요
   const wasAborted = abortFlag; abortFlag = false;
   if (crashed && !aborted && !wasAborted) {   // 예상 못 한 오류가 나도 멈추지 않고 내 진행을 마친 걸로 해요
     try { $('#modal').hidden = true; $('#sheet').onclick = null; pendingReject = null; if (rdMine) { log(`${(myP() || {}).name || ''}님의 진행에 문제가 생겨 마무리했어요.`); rdMine.fin = true; rdSendPu(); } renderAll(); } catch (x) {}
@@ -2909,7 +3001,7 @@ function rdsOpen(n, ps, idx){
   rdsRender(); rdsEl('rds').hidden = false;
   const nx = rdsEl('rdsNext'); if (nx) nx.focus({preventScroll: true});
 }
-function rdsClose(){ rdsS = null; const e = rdsEl('rds'); if (e) e.hidden = true; }
+function rdsClose(){ rdsS = null; const e = rdsEl('rds'); if (e) e.hidden = true; const b = $('#sumBtn'); if (b) b.hidden = !(rdLastSum && G && !G.over && G.rd && MODE === 'online'); }   // 닫자마자 '지난 라운드 보기'가 보이게
 function rdsGo(i){
   if (!rdsS) return;
   if (i >= rdsS.ps.length) { rdsClose(); return; }
@@ -3136,7 +3228,7 @@ function renderAll(){
 /* ---------- 한 컴퓨터 모드 ---------- */
 const pc = p => (p.color === undefined || p.color === null) ? p.id : p.color;
 function makePlayer(i, uid, name, color, sex, hr, ac, ot){
-  return {id: i, pr: [2, 2, 2, 2, 2, 2], rank: 0, sex: safeSex(sex), hr: normHr(hr, safeSex(sex)), ac: normAc(ac), ot: normOt(ot), uid: uid || null, name, color: color === undefined ? i : color, pos: 0, cash: 0, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [],
+  return {id: i, pr: [2, 2, 2, 2, 2, 2], rank: 0, sex: safeSex(sex), hr: normHr(hr, safeSex(sex)), ac: normAc(ac), ot: normOt(ot), uid: uid || null, name, color: color === undefined ? i : color, pos: 0, cash: 0, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], pn: 0, fp: false,
     house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0};
 }
 function newGame(players){
@@ -3761,7 +3853,8 @@ const RULES = '<div class="rules">' +
   '<li>고등학교 졸업 후 <b>대학·취업·재수·백수</b> 중 선택해요. 대학원(석사·박사)을 거쳐 교수도 될 수 있어요.</li>' +
   '<li>직업마다 필요한 최소 능력치가 있어요. 조건을 채운 직업만 지원 목록에 나와요.</li>' +
   '<li>지도 곳곳의 <b>⚡ 운명 칸</b>은 늘 같은 자리예요. 멈추면 룰렛을 돌려 상대의 돈을 빼앗거나 선물하고, 모두가 벌거나 잃기도 해요.</li>' +
-  '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 연애는 고등학교부터 가능해요.</li></ul>' +
+  '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 연애는 고등학교부터 가능해요.</li>' +
+  '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 15턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
   '<li>취업·결혼·집 대출은 룰렛을 한 번 더 돌려 <b>기준 숫자 이하</b>면 성공이에요.</li>' +
   '<li><b>정산일</b>은 내 차례 3번마다예요. 연봉이 들어오고 지출(주거비·양육비·이자)이 함께 나가요.</li>' +
