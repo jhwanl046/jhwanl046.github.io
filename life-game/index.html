@@ -494,6 +494,7 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
         <button class="btn primary" id="spin" type="button">룰렛 돌리기</button>
         <button class="mini" id="skipBtn" type="button" hidden>자리 비움 · 차례 넘기기</button>
         <button class="mini warn" id="forceBtn" type="button" hidden>방장 · 강제로 다음 차례</button>
+        <button class="mini warn" id="endBtn" type="button" hidden>방장 · 게임 끝내기</button>
         <button class="mini" id="seatBtn" type="button" hidden>내 자리 이어받기</button>
       </div>
     </section>
@@ -1281,6 +1282,7 @@ function renderTurn(){
   $('#skipBtn').hidden = !stale;
   { const fb = $('#forceBtn'); fb.hidden = !(MODE === 'online' && isHost() && !G.over && !G.dr); }
   $('#seatBtn').hidden = !(MODE === 'online' && !G.over && meIdx() < 0 && absentPlayers().length > 0);
+  $('#endBtn').hidden = !(MODE === 'online' && isHost() && !G.over && !G.dr);
   $('#rulesBtn').disabled = acting;
   $('#exitBtn').disabled = acting;
 }
@@ -2270,6 +2272,29 @@ function hostForceNext(){
     }, 1500);
   } else { $('#modal').hidden = true; renderAll(); if (!G.over) { scheduleWalk(); maybeAutoSkip(); } }
 }
+/* 방장 전용: 누군가 나가서 게임이 끝나지 않을 때 지금까지의 점수로 게임을 마쳐요. 두 번 눌러야 실행돼요. */
+let endArm = 0, endT = null;
+function hostEndGame(){
+  const eb = $('#endBtn');
+  if (!isHost() || !G || G.over || G.dr) return;
+  if (!endArm) {
+    endArm = 1; eb.textContent = '지금 점수로 끝내려면 한 번 더';
+    clearTimeout(endT); endT = setTimeout(() => { endArm = 0; eb.textContent = '방장 · 게임 끝내기'; }, 3500);
+    return;
+  }
+  clearTimeout(endT); endArm = 0; eb.textContent = '방장 · 게임 끝내기';
+  const wasActing = acting, oldLog = G.log;
+  G = clone(ROOM && ROOM.g && ROOM.g.gid === G.gid ? (newerSt(G, ROOM.g) && !wasActing ? G : ROOM.g) : G); G.log = oldLog;
+  log('방장이 게임을 끝냈어요. 지금까지의 점수로 결과를 보여 줘요.');
+  G.tid++; G.pending = ''; G.over = true; G.dr = null; G.rev = (G.rev || 0) + 1; G.updatedAt = Date.now(); G.spin = null;
+  if (ROOM) { ROOM.g = clone(G); ROOM.status = 'over'; }
+  lastCommitTid = G.tid; sendState();
+  [450, 1800].forEach(ms => { const t = G.tid; setTimeout(() => { if (G && G.tid === t && MODE === 'online') sendState(); }, ms); });
+  if (wasActing) {
+    const ng = clone(G); abortG = ng; abortTurn();
+    setTimeout(() => { if (!acting || abortG !== ng) return; acting = false; abortFlag = false; abortG = null; pendingReject = null; $('#modal').hidden = true; applyG(ng, true); }, 1500);
+  } else { $('#modal').hidden = true; renderAll(); }
+}
 /* ---------- 방 코드로 다시 들어와서 내 자리 이어받기 ---------- */
 let enteredAt = 0, seatAskedGid = 0;
 const seatKey = () => 'lg-seat-' + String(CODE).toLowerCase();
@@ -2363,7 +2388,7 @@ function renderResult(){
   else if (isHost()) actions = '<button type="button" class="btn primary" id="again">같은 방에서 한 판 더</button><button type="button" class="btn" id="reset">방 나가기</button>';
   else actions = '<button type="button" class="btn" id="reset">방 나가기</button><span class="hint">방장이 다시 시작하면 대기실로 돌아가요.</span>';
   $('#result').innerHTML =
-    `<h1>${esc(w.p.name)}님이 가장 알찬 인생을 살았어요</h1><p class="note">총점 ${fp(w.total)}점</p>` +
+    `<h1>${esc(w.p.name)}님이 가장 알찬 인생을 살았어요</h1><p class="note">총점 ${fp(w.total)}점${G.players.some(q => !q.finished) ? ' · 방장이 게임을 중간에 끝내서 지금까지의 점수로 계산했어요.' : ''}</p>` +
     '<div class="scroll"><table><thead><tr><th>순위</th><th>플레이어</th><th>돈</th><th>학업·능력</th><th>결혼·연애</th><th>자녀</th><th>직업·집</th><th>총점</th></tr></thead><tbody>' +
     rows.map((r, i) => `<tr class="${i === 0 ? 'win' : ''}"><td>${i + 1}</td>` +
       `<td><span class="dot sm" style="background:var(--p${pc(r.p)})">${esc(initial(r.p))}</span>${esc(r.p.name)}${i === 0 ? '<span class="fwe">🎆</span>' : ''}<small>${esc(jobTitle(r.p))}</small></td>` +
@@ -3117,6 +3142,7 @@ function bind(){
   $('#skipBtn').addEventListener('click', () => forceSkip());
   $('#forceBtn').addEventListener('click', hostForceNext);
   $('#seatBtn').addEventListener('click', showSeatPicker);
+  $('#endBtn').addEventListener('click', hostEndGame);
   $('#lvx').addEventListener('click', hideLiveCard);
   $('#startOnline').addEventListener('click', hostStart);
   $('#leaveLobby').addEventListener('click', () => leaveRoom());
