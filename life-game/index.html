@@ -494,6 +494,7 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
         <button class="btn primary" id="spin" type="button">룰렛 돌리기</button>
         <button class="mini" id="skipBtn" type="button" hidden>자리 비움 · 차례 넘기기</button>
         <button class="mini warn" id="forceBtn" type="button" hidden>방장 · 강제로 다음 차례</button>
+        <button class="mini" id="seatBtn" type="button" hidden>내 자리 이어받기</button>
       </div>
     </section>
     <div class="lvcard" id="lvcard" hidden role="status" aria-live="polite"><div class="lvc"><button type="button" class="lvc-x" id="lvx" aria-label="닫기">×</button><div class="lvc-h"></div><div class="lvc-t"></div><div class="lvc-b"></div><div class="lvc-f"></div><div class="lvc-o"></div><ul class="lvc-n"></ul><div class="lvc-bar wait"><i></i></div></div></div>
@@ -1279,6 +1280,7 @@ function renderTurn(){
   const stale = MODE === 'online' && !G.over && !G.dr && !isMyTurn() && meIdx() >= 0 && Date.now() - (G.updatedAt || 0) > 45000;
   $('#skipBtn').hidden = !stale;
   { const fb = $('#forceBtn'); fb.hidden = !(MODE === 'online' && isHost() && !G.over && !G.dr); }
+  $('#seatBtn').hidden = !(MODE === 'online' && !G.over && meIdx() < 0 && absentPlayers().length > 0);
   $('#rulesBtn').disabled = acting;
   $('#exitBtn').disabled = acting;
 }
@@ -2268,6 +2270,54 @@ function hostForceNext(){
     }, 1500);
   } else { $('#modal').hidden = true; renderAll(); if (!G.over) { scheduleWalk(); maybeAutoSkip(); } }
 }
+/* ---------- 방 코드로 다시 들어와서 내 자리 이어받기 ---------- */
+let enteredAt = 0, seatAskedGid = 0;
+const seatKey = () => 'lg-seat-' + String(CODE).toLowerCase();
+function absentPlayers(){
+  if (MODE !== 'online' || !rm || !G) return [];
+  refreshSeats();
+  return G.players.filter(p => p.uid && p.uid !== myUid && !SEATS.some(q => q.uid === p.uid));
+}
+function adoptSeat(uid){
+  if (MODE !== 'online' || !rm || !G) return false;
+  const p = G.players.find(x => x.uid === uid); if (!p) return false;
+  refreshSeats();
+  if (SEATS.some(q => q.uid === uid && q.uid !== myUid)) { showToast(`${p.name}님은 지금 접속 중이에요. 잠시 뒤에 다시 시도해 주세요.`, 3000); return false; }
+  myUid = uid;
+  try { sessionStorage.setItem('lg-cid', uid); } catch (e) {}
+  lsSet(seatKey(), uid);
+  Promise.resolve(rm.presence({u: uid, n: String(p.name).slice(0, 8), c: pc(p), x: safeSex(p.sex), hr: p.hr, ac: p.ac, ot: p.ot, sp: 0, rd: 0})).catch(() => {});
+  onPeersChange(); renderAll();
+  try { rm.emit('ev', {k: 'hello', u: myUid}).catch(() => {}); sendSig(); } catch (e) {}
+  showToast(`${p.name}님 자리로 돌아왔어요. 이어서 플레이해요!`, 3000);
+  return true;
+}
+function showSeatPicker(){
+  const abs = absentPlayers(); if (!abs.length) { showToast('이어받을 수 있는 빈 자리가 없어요.', 2400); return; }
+  const modal = $('#modal'), sheet = $('#sheet');
+  sheet.innerHTML = '<h2 id="mt">내 자리를 이어받을까요?</h2><div class="body">지금 접속해 있지 않은 플레이어예요. 내 이름을 골라 이어서 플레이할 수 있어요.</div><div class="opts">' +
+    abs.map(p => `<button type="button" class="opt primary" data-u="${esc(p.uid)}"><b>${esc(p.name)}</b><small>${p.pos}번 칸${p.job ? ' · ' + esc(jobTitle(p)) : ''}</small></button>`).join('') +
+    '<button type="button" class="opt" data-u=""><b>구경만 할게요</b></button></div>';
+  modal.hidden = false;
+  const first = sheet.querySelector('.opt'); if (first) first.focus();
+  sheet.onclick = e => {
+    const b = e.target.closest('.opt'); if (!b) return;
+    modal.hidden = true; sheet.onclick = null;
+    if (b.dataset.u) adoptSeat(b.dataset.u);
+  };
+}
+/* 처음 들어왔을 때: 예전에 쓰던 자리나 같은 이름의 빈 자리가 있으면 자동으로, 아니면 골라서 이어받아요 */
+function seatCheck(){
+  if (MODE !== 'online' || !rm || !G || G.over || meIdx() >= 0 || !$('#modal').hidden || Date.now() - enteredAt < 3000) return;
+  const abs = absentPlayers(); if (!abs.length) return;
+  if (seatAskedGid === G.gid) return;
+  seatAskedGid = G.gid;
+  const saved = lsGet(seatKey()), nm = (typeof getName === 'function' ? getName() : '').trim();
+  const byName = abs.filter(p => p.name === nm);
+  const pick = abs.find(p => p.uid === saved) || (byName.length === 1 ? byName[0] : null);
+  if (pick && adoptSeat(pick.uid)) return;
+  showSeatPicker();
+}
 /* 지금 차례인 사람이 방에서 사라지면(앱 종료·연결 끊김) 10초 뒤에 남은 사람 중 한 명이 대신 넘겨요 */
 let absentSince = 0, absentKey = '';
 function watchAbsent(){
@@ -2409,6 +2459,7 @@ async function enterRoom(code, r, create){
   MODE = 'online'; CODE = code; SEATS = []; G = null; hadSeat = false;
   acting = false; abortFlag = false; boardGid = null; dirty = false; minGid = 0; chunkBuf = {}; orphanT = 0; helloAt = 0;
   ROOM = {code, status: 'lobby', hostUid: create ? myUid : null, hostPeer: null, createdAt: Date.now(), g: null};
+  enteredAt = Date.now(); seatAskedGid = 0;
   lsSet('lg-room', code);
   homeNote('');
   rm = r; rmCode = code;
@@ -2478,6 +2529,7 @@ function applyG(g, force){
   }
   const prev = G;
   G = clone(g);
+  if (MODE === 'online' && CODE && G.players.some(q => q.uid === myUid)) lsSet(seatKey(), myUid);
   G.players.forEach(q => { if (q.pr) while (q.pr.length < NST) q.pr.push(2); });
   G.log = same && prev.log ? prev.log : (Array.isArray(g.log) ? g.log.slice() : []);
   ensureBoard();
@@ -3064,6 +3116,7 @@ function bind(){
   $('#spin').addEventListener('click', doTurn);
   $('#skipBtn').addEventListener('click', () => forceSkip());
   $('#forceBtn').addEventListener('click', hostForceNext);
+  $('#seatBtn').addEventListener('click', showSeatPicker);
   $('#lvx').addEventListener('click', hideLiveCard);
   $('#startOnline').addEventListener('click', hostStart);
   $('#leaveLobby').addEventListener('click', () => leaveRoom());
@@ -3143,7 +3196,7 @@ function boot(){
   $('#setupRules').innerHTML = '<h2>게임 규칙</h2>' + RULES;
   bind(); renderHomeStatus(); initCaps();
   window.addEventListener('hashchange', tryInvite);
-  setInterval(() => { sendSig(); watchAbsent(); }, 2000);
+  setInterval(() => { sendSig(); watchAbsent(); seatCheck(); }, 2000);
   document.addEventListener('visibilitychange', () => {   // 다른 앱에 갔다 돌아오면 바로 최신 상태로 맞춰요
     if (document.hidden || MODE !== 'online' || !rm || !G) return;
     sendSig(); rm.emit('ev', {k: 'hello', u: myUid}).catch(() => {});
