@@ -320,6 +320,23 @@ body.ingame #game:not(.solo) .logsec{display:none!important}
 .lvc-opt.off{opacity:.45}
 .lvc-n{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.45}
 .lvc-n li::before{content:"→ ";color:var(--ink2)}
+.rdb{max-height:min(46dvh,360px);overflow:auto;margin-top:2px}
+.rdrow{display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid var(--rule)}
+.rdrow:last-child{border-bottom:0}
+.rdrow.me{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:8px;padding-inline:6px}
+.rdrow .dot{flex:none}
+.rdrow .rn{flex:1;min-width:0;font-weight:700;font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
+.rdrow .rv{font-size:26px;font-weight:800;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums;line-height:1}
+.rdrow .rv.sm{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.rdp{padding:8px 2px;border-bottom:1px solid var(--rule)}
+.rdp:last-child{border-bottom:0}
+.rdp-h{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
+.rdp-h b{font-size:14.5px}
+.rdp-h small{color:var(--ink2);font-size:12.5px}
+.rdp ul{margin:4px 0 0;padding:0 0 0 2px;list-style:none;display:grid;gap:2px;font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.rdp li::before{content:"· ";color:var(--ink2)}
+.rd-foot{display:flex;gap:8px;margin-top:10px;align-items:center;justify-content:space-between}
+.rd-foot small{color:var(--ink2);font-size:12px}
 .lvc-bar{height:4px;border-radius:4px;background:var(--rule);margin-top:12px;overflow:hidden}
 .lvc-bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:lvBar 10s linear forwards}
 .lvc-bar.wait i{animation:none;opacity:.35}
@@ -499,6 +516,7 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
       </div>
     </section>
     <div class="lvcard" id="lvcard" hidden role="status" aria-live="polite"><div class="lvc"><button type="button" class="lvc-x" id="lvx" aria-label="닫기">×</button><div class="lvc-h"></div><div class="lvc-t"></div><div class="lvc-b"></div><div class="lvc-f"></div><div class="lvc-o"></div><ul class="lvc-n"></ul><div class="lvc-bar wait"><i></i></div></div></div>
+    <div class="lvcard rdcard" id="rdcard" hidden role="status" aria-live="polite"><div class="lvc"><button type="button" class="lvc-x" id="rdx" aria-label="닫기">×</button><div class="lvc-h"></div><div class="lvc-t"></div><div id="rdb" class="rdb"></div><div class="rd-foot"><small id="rdft"></small><button type="button" class="mini" id="rdgo" hidden>바로 시작</button></div></div></div>
     <section class="plist" id="players" aria-label="플레이어 현황"></section>
     </div>
     <div class="boardcol"><section class="boardwrap board"><svg id="board" role="img" aria-label="인생 노선도 보드"></svg></section>
@@ -785,8 +803,8 @@ let wheelAngle = 0, cols = 10, boardGid = null, shown = [], walking = false;
 let count = 4, nameVals = ['','','',''], sexVals = ['m','m','m','m'], LOCAL_NAMES = [], LOCAL_SEX = [], LOCAL_LOOK = [], hrVals = [], acVals = [], otVals = [];
 const cur = () => G.players[G.turn];
 const meIdx = () => (MODE === 'online' && G) ? G.players.findIndex(p => p.uid === myUid) : -1;
-const isMyTurn = () => !!G && (MODE === 'local' || (!!myUid && cur().uid === myUid));
-const canAct = () => !!G && !G.over && !G.dr && !acting && isMyTurn();
+const isMyTurn = () => !!G && (MODE === 'local' || (G.rd ? !!myP() : (!!myUid && cur().uid === myUid)));
+const canAct = () => !!G && !G.over && !G.dr && (G.rd ? rdCanRoll() : (!acting && isMyTurn()));
 const isHost = () => MODE === 'online' && !!ROOM && ROOM.hostUid === myUid;
 /* 점수: 돈은 구하기 쉬우니 비중을 낮추고, 얻기 어려운 학업·결혼·자녀에 큰 점수를 줘요. */
 function parts(p){
@@ -807,7 +825,12 @@ const statCap = p => p.pos < 64 ? 30 : p.pos < JOB_STOP ? 50 : STAT_MAX;   // �
 const statMul = p => Math.max(1, Math.round(1 + p.pos / 60));
 function addStat(p, i, d, raw){ if (d > 0 && !raw) d *= statMul(p); const before = p.pr[i]; p.pr[i] = clamp(before + d, 0, Math.max(before, statCap(p))); return p.pr[i] - before; }
 function addCash(p, n){ p.cash += n; if (p.cash < 0) { if (p.pos >= CAREER_STOP) p.debt += -p.cash; p.cash = 0; } }
-function log(msg){ G.log.unshift(msg); if (G.log.length > 40) G.log.length = 40; if (MODE === 'online' && rm) emitEv('log', msg); }
+function log(msg){
+  G.log.unshift(msg); if (G.log.length > 40) G.log.length = 40;
+  if (MODE !== 'online' || !rm) return;
+  if (G.rd) { if (rdMine && acting && rdMine.ln.length < 14) rdMine.ln.push(String(msg).slice(0, 90)); }   // 동시 진행에서는 내 소식을 모아 두었다가 라운드가 끝나면 한꺼번에 보여 줘요
+  else emitEv('log', msg);
+}
 function chk(){ if (abortFlag) throw ABORT; }
 async function nap(ms){ await sleep(ms); chk(); }
 
@@ -818,7 +841,7 @@ const utf8len = str => new TextEncoder().encode(str).length;
 /* 실시간 채널(room)로 상태를 바로 뿌리고, DB에는 뒤에서 천천히 저장해요. */
 function sendState(){
   if (!rm || !G) return;
-  const d = JSON.parse(JSON.stringify(G, (k, v) => (k === 'log' || k === 'msg') ? undefined : v));
+  const d = JSON.parse(JSON.stringify(G, function(k, v){ return (k === 'log' || k === 'msg') ? undefined : (k === 'ps' && this && this.pa && Date.now() - this.pa > 12000) ? undefined : v; }));
   const pk = packG(d), js = JSON.stringify(pk);
   lastSent = Date.now();
   if (utf8len(js) <= 3900) { rm.emit('st', pk).catch(() => {}); return; }
@@ -944,6 +967,7 @@ function unpackG(g){
   });
   return o;
 }
+const stAuthor = () => !!G && (G.over || G.dr || G.rd ? isHost() : (!!G.players[G.turn] && G.players[G.turn].uid === myUid));
 function sendSig(){ if (MODE === 'online' && rm && G) rm.emit('ev', {g: G.gid, k: 'sig', t: G.tid, r: G.rev || 0, u: G.updatedAt || 0}).catch(() => {}); }
 function emitEv(k, t, ms){
   if (!rm || !G) return;
@@ -951,6 +975,7 @@ function emitEv(k, t, ms){
 }
 function commit(){
   if (MODE !== 'online' || !G || abortFlag) return Promise.resolve();
+  if (G.rd) { if (isHost()) rdFlushSoon(); else rdPush(); return Promise.resolve(); }   // 동시 진행: 방장만 전체 상태를 보내고, 나머지는 내 정보만 보내요
   G.rev = (G.rev || 0) + 1; G.updatedAt = Date.now();
   if (ROOM) { ROOM.g = clone(G); ROOM.status = G.over ? 'over' : 'playing'; }
   sendState();
@@ -963,7 +988,7 @@ function commit(){
 function ask({title, body = '', html = '', fx = [], buttons, pend}){
   return new Promise((resolve, reject) => {
     if (abortFlag) { reject(ABORT); return; }
-    if (pend && MODE === 'online' && G) { G.pending = pend; commit(); }
+    if (pend && MODE === 'online' && G && !G.rd) { G.pending = pend; commit(); }
     const modal = $('#modal'), sheet = $('#sheet');
     let h = `<h2 id="mt">${esc(title)}</h2>`;
     if (body) h += `<div class="body">${esc(body)}</div>`;
@@ -982,10 +1007,10 @@ function ask({title, body = '', html = '', fx = [], buttons, pend}){
       if (!b || b.disabled) return;
       modal.hidden = true; sheet.onclick = null; pendingReject = null;
       if (G) G.pending = '';
-      if (lv.o.length) { const res = Object.assign({}, lv, {c: +b.dataset.i}); emitLive(res); setTimeout(() => { if (G && rm && MODE === 'online') rm.emit('ev', {g: G.gid, k: 'live', l: res}).catch(() => {}); }, 700); }
+      if (lv.o.length && !(G && G.rd)) { const res = Object.assign({}, lv, {c: +b.dataset.i}); emitLive(res); setTimeout(() => { if (G && rm && MODE === 'online') rm.emit('ev', {g: G.gid, k: 'live', l: res}).catch(() => {}); }, 700); }
       if (G && buttons.length > 1) {
-        const who = G.players[G.turn], msg = `${who.name}님의 선택 · ${buttons[+b.dataset.i].label}`;
-        log(msg);
+        const who = (G.rd ? myP() : G.players[G.turn]) || G.players[0], lb = String(buttons[+b.dataset.i].label);
+        log(G.rd ? `${who.name}님의 선택 · ${String(title).replace(/^[^\w가-힣]+/, '').slice(0, 26)} → ${lb.slice(0, 30)}` : `${who.name}님의 선택 · ${lb}`);
       }
       resolve(buttons[+b.dataset.i].value);
       if (MODE === 'online') setTimeout(() => { if (G && !abortFlag) commit(); }, 0);   // 고른 결과를 바로 모두에게 보여 줘요
@@ -994,13 +1019,13 @@ function ask({title, body = '', html = '', fx = [], buttons, pend}){
 }
 /* 온라인에서 내 차례가 아닐 때 맵 아래에 상대의 이야기·선택지·선택을 보여줘요 */
 function emitLive(l){
-  if (MODE !== 'online' || !rm || !G) return;
+  if (MODE !== 'online' || !rm || !G || G.rd) return;   // 동시 진행에서는 모두가 각자 진행하니 실시간 카드를 보내지 않아요
   l.n = (G.players[G.turn] || {}).name || '';
   rm.emit('ev', {g: G.gid, k: 'live', l}).catch(() => {});
 }
 /* 따로 창이 없는 짧은 소식은 패널에 한 줄로 보여 줘요 (나와 다른 사람 모두) */
 function note(text){
-  const l = {n: ((G && G.players[G.turn]) || {}).name || '', t: String(text).slice(0, 110), b: '', o: [], f: [], c: -1, nt: 1};
+  const l = {n: (((G && G.rd) ? myP() : (G && G.players[G.turn])) || {}).name || '', t: String(text).slice(0, 110), b: '', o: [], f: [], c: -1, nt: 1};
   emitLive(l); renderLive(l, true);
 }
 /* 다른 사람이 받은 선택지와 고른 결과를 결과창 카드로 보여 주고, 고른 뒤 10초 뒤에 닫아요 */
@@ -1114,7 +1139,7 @@ function placeTokens(instant){
   }
   G.players.forEach((p, i) => {
     const el = document.getElementById('tok' + p.id);
-    if (el) el.classList.toggle('active', i === G.turn && !G.over);
+    if (el) el.classList.toggle('active', (G.rd ? rdIsWaiting(p) : i === G.turn) && !G.over);
   });
 }
 function ensureBoard(){
@@ -1131,6 +1156,7 @@ function firstArrive(p, i){
   if (!G.first) G.first = {};
   if (G.first[i] !== undefined) return;
   G.first[i] = p.id;
+  if (G.rd && rdMine) rdMine.fs[i] = p.id;   // 동시 진행: 방장이 가장 먼저 온 사람을 확정해요
   fireworks(i);
   log(`${p.name}님이 ${labelOf(i)} 칸에 가장 먼저 도착했어요!`);
 }
@@ -1162,12 +1188,13 @@ function fireworks(i){
   setTimeout(() => { if (g.parentNode) g.parentNode.removeChild(g); }, 2000);
 }
 async function scheduleWalk(){
-  if (walking || acting) return;
+  if (walking || (acting && !(G && G.rd))) return;
   walking = true;
   try {
-    while (G && !acting) {
-      let moved = false, gap = 0; const arrive = [];
-      G.players.forEach(p => {
+    while (G && (!acting || G.rd)) {
+      let moved = false, gap = 0; const arrive = [], mi = (G.rd && acting) ? meIdx() : -1;
+      G.players.forEach((p, pi) => {
+        if (pi === mi) return;   // 동시 진행 중 내 말은 내가 직접 움직여요
         const s = shown[p.id];
         if (s === undefined || s > p.pos) { shown[p.id] = p.pos; moved = true; }
         else if (s < p.pos) {
@@ -1228,7 +1255,7 @@ function animateWheel(r, need){
 /* ---------- 화면 갱신 ---------- */
 function showScreen(name){
   ['home','connect','lobby','setup','game','result'].forEach(id => { $('#' + id).hidden = id !== name; });
-  if (name !== 'game') hideLiveCard();
+  if (name !== 'game') { hideLiveCard(); rdHideCard(); }
   $('#codeChip').hidden = !(MODE === 'online' && CODE && name !== 'home');
   $('#codeChip').textContent = '방 코드 ' + CODE;
   $('#exitBtn').hidden = !(name === 'game' || name === 'result');
@@ -1243,21 +1270,23 @@ function setGameTab(t){
 }
 function renderPlayers(){
   const mine = meIdx(), dense = G.players.length >= 5 || window.innerWidth < 900;
+  const rdw = G.rd ? new Set(rdWaiting().map(q => q.id)) : null;
   $('#players').innerHTML = G.players.map((p, i) => {
-    const isCur = i === G.turn && !G.over;
+    const isCur = (G.rd ? rdw.has(p.id) : i === G.turn) && !G.over;
     const tags = [];
     if (i === mine) tags.push('<span class="tag me">나</span>');
+    if (G.rd && !p.finished && !G.over) tags.push(`<span class="tag">${rdw.has(p.id) ? (G.rd.ph === 'roll' ? '🎲 룰렛 대기' : '⏳ 진행 중') : (G.rd.ph === 'roll' ? '🎲 룰렛 완료' : '✅ 진행 완료')}</span>`);
     if (SEXMARK[p.sex]) tags.push(`<span class="tag">${SEXMARK[p.sex]} ${p.sex === 'm' ? '남' : '여'}</span>`);
     tags.push(`<span class="tag">체력 ${p.pr[0]} · 센스 ${p.pr[1]} · 지능 ${p.pr[2]}</span>`);
     tags.push(`<span class="tag">외모 ${p.pr[3]} · 성격 ${p.pr[4]} · 유머 ${p.pr[5]}</span>`);
-    if (p.retired) tags.push(`<span class="tag">은퇴 ${p.retireRank}번째</span>`);
+    if (p.retired) tags.push(`<span class="tag">${p.retireRank ? '은퇴 ' + p.retireRank + '번째' : '은퇴'}</span>`);
     if (p.degree) tags.push(`<span class="tag">${p.gr === 2 ? '박사' : p.gr === 1 ? '석사' : '대졸'}</span>`);
     if (p.love && p.pt) tags.push(`<span class="tag">연애 중 · ${ptInfo(p.pt).name}</span>`);
     if (p.spouse) tags.push(`<span class="tag">결혼${p.pt ? ' · ' + ptInfo(p.pt).name + '(' + ptInfo(p.pt).job + ')' : ''}</span>`);
     if (p.kids) { const ad = (p.kl || []).filter(k => k[1] >= 0).length; tags.push(`<span class="tag">자녀 ${p.kids}명${ad ? ' (성인 ' + ad + ')' : ''}</span>`); }
     if (p.house) tags.push(`<span class="tag">${esc(p.house.name)} · 시세 ${fmt(p.house.value)}</span>`);
     else if (p.rt >= 0 && HOUSES[p.rt]) tags.push(`<span class="tag">임대 ${HOUSES[p.rt].name}</span>`);
-    if (isCur && canAct() && p.debt > 0 && p.cash > 0) tags.push(`<button type="button" class="mini" data-repay="${p.id}">빚 갚기</button>`);
+    if ((G.rd ? i === mine : isCur) && canAct() && p.debt > 0 && p.cash > 0) tags.push(`<button type="button" class="mini" data-repay="${p.id}">빚 갚기</button>`);
     const plain = tags.filter(t => t.indexOf('<span') === 0 && t.indexOf('tag me') < 0).map(t => t.replace(/<[^>]+>/g, '')), rp = tags.filter(t => t.indexOf('<button') === 0);
     return `<div class="pcard ${isCur ? 'cur' : ''}${dense ? ' dense' : ''}"><span class="dot" style="background:var(--p${pc(p)})">${esc(initial(p))}</span>` +
       `<div><div class="pname">${esc(p.name)}</div><div class="pjob">${p.job ? esc(jobTitle(p)) + ' · 연봉 ' + fmt(p.salary) : (p.pos >= JOB_STOP ? '백수 · 구직 중' : STAGE_NAME[stageOf(p.pos)] + ' · 학업 ' + p.grade + '점')}</div></div>` +
@@ -1265,7 +1294,37 @@ function renderPlayers(){
       (dense ? `<div class="tagline" title="${esc(plain.join(' · '))}">${esc(plain.join(' · '))}</div>` + (rp.length ? `<div class="tags">${rp.join('')}</div>` : '') : (tags.length ? `<div class="tags">${tags.join('')}</div>` : '')) + '</div>';
   }).join('');
 }
+function renderTurnRd(){
+  const rd = G.rd, me = myP(), w = rdWaiting(), act = G.players.filter(q => !q.finished), nd = act.length - w.length, mine = canAct();
+  $('#who').innerHTML = `<span class="dot" style="background:var(--p${me ? pc(me) : 7})">${me ? esc(initial(me)) : '👀'}</span><span>라운드 ${rd.n} · ${rd.ph === 'roll' ? '룰렛을 돌려요' : '각자 진행해요'}</span>`;
+  const names = w.slice(0, 4).map(q => q.name).join(', ') + (w.length > 4 ? ` 외 ${w.length - 4}명` : '');
+  let hint, btn;
+  if (G.over) { hint = '게임이 끝났어요.'; btn = '끝'; }
+  else if (!me) { hint = `관전 중 · ${rd.ph === 'roll' ? '룰렛' : '진행'} ${nd}/${act.length}명 완료${w.length ? ' · 기다리는 사람: ' + names : ''}`; btn = '관전 중'; }
+  else if (me.finished) { hint = `결승선에 도착했어요 · 다른 사람을 기다려요${w.length ? ' (' + names + ')' : ''}`; btn = '결승 도착'; }
+  else if (rd.ph === 'roll') {
+    const gt = gateOf(me), gl = gt ? (gateWait(me) ? ` · ${gt.name}에서 기다리는 중 (${gt.n - (me.sc || 0)}턴 남음)` : ` · ${gt.name}까지 ${Math.max(0, gt.n - (me.sc || 0))}턴 안에 도착`) : '';
+    const where = `${me.retired ? '노후' : STAGE_NAME[stageOf(me.pos)]} · ${me.pos}번 칸 · ${me.retired ? '결승' : '은퇴'}까지 ${(me.retired ? LAST : RETIRE) - me.pos}칸${gl}`;
+    if (mine) { hint = `${where} · 룰렛을 돌려 주세요 (${nd}/${act.length}명 완료)`; btn = '룰렛 돌리기'; }
+    else if (rd.rl[me.id] === 0) { hint = `이번 라운드는 룰렛 없이 진행해요 · 다른 사람 룰렛을 기다려요 (${nd}/${act.length}명)`; btn = '기다리는 중'; }
+    else { hint = `룰렛 완료 · 모두 돌리면 결과를 보여 줘요 (${nd}/${act.length}명)${w.length ? ' · 남은 사람: ' + names : ''}`; btn = '기다리는 중'; }
+  } else {
+    if (acting) { hint = `진행 중이에요 · 모두 동시에 진행해요 (${nd}/${act.length}명 완료)`; btn = '진행 중'; }
+    else if (rd.dn[me.id]) { hint = `내 진행을 마쳤어요 · 남은 사람: ${names || '없음'} (${nd}/${act.length}명 완료)`; btn = '기다리는 중'; }
+    else { hint = '곧 시작해요…'; btn = '준비 중'; }
+  }
+  if (!me && MODE === 'online') hint = '관전 중 · ' + hint.replace(/^관전 중 · /, '');
+  $('#hint').textContent = hint;
+  $('#spin').disabled = !mine; $('#spin').textContent = btn;
+  $('#skipBtn').hidden = true;
+  { const fb = $('#forceBtn'); fb.hidden = !(isHost() && !G.over && !G.dr && w.length > 0); if (!rdForceArm) fb.textContent = rd.ph === 'roll' ? '방장 · 안 돌린 사람 대신 돌리기' : '방장 · 기다리는 사람 넘기기'; }
+  $('#seatBtn').hidden = !(!G.over && meIdx() < 0 && absentPlayers().length > 0);
+  $('#endBtn').hidden = !(isHost() && !G.over && !G.dr);
+  $('#rulesBtn').disabled = acting;
+  $('#exitBtn').disabled = acting;
+}
 function renderTurn(){
+  if (G.rd && MODE === 'online') { renderTurnRd(); return; }
   const p = cur(), mine = canAct();
   $('#who').innerHTML = `<span class="dot" style="background:var(--p${pc(p)})">${esc(initial(p))}</span><span>${esc(p.name)}님의 차례</span>`;
   const where = `${p.retired ? '노후' : STAGE_NAME[stageOf(p.pos)]} · ${p.pos}번 칸 · ${p.retired ? '결승' : '은퇴'}까지 ${(p.retired ? LAST : RETIRE) - p.pos}칸`;
@@ -1289,12 +1348,12 @@ function renderTurn(){
 function renderLog(){ $('#log').innerHTML = G.log.map(s => `<li>${esc(s)}</li>`).join(''); }
 let lastFollow = '';
 function followTurn(){
-  const key = G.gid + ':' + G.tid;
+  const key = G.gid + ':' + (G.rd ? 'r' + G.rd.n + G.rd.ph : G.tid);
   if (key === lastFollow) return;
   lastFollow = key;
   setTimeout(() => {
     if (!G || G.over) return;
-    const el = document.getElementById('tok' + G.players[G.turn].id), box = document.getElementById('board') && document.getElementById('board').parentElement;
+    const tp = G.rd ? (myP() || G.players[0]) : G.players[G.turn], el = document.getElementById('tok' + tp.id), box = document.getElementById('board') && document.getElementById('board').parentElement;
     if (!el || !box) return;
     const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
     box.scrollTo({top: Math.max(0, box.scrollTop + (a.top - b.top) - b.height / 2 + a.height / 2), behavior: RM ? 'auto' : 'smooth'});
@@ -1340,7 +1399,7 @@ function applyCard(p, c, opt){
   if (m) { addCash(p, m); fx.push(fxm(fmtD(m), m)); }
   if (c.birthday && !noMoney) {
     let tot = 0;
-    const bd = scOf(p) * (stageOf(p.pos) === 'adult' ? 1 : 1) ; G.players.forEach(o => { if (o !== p) { const b0 = o.cash; addCash(o, -bd); tot += bd; } });
+    const bd = scOf(p) * (stageOf(p.pos) === 'adult' ? 1 : 1) ; G.players.forEach(o => { if (o !== p) { rdCash(o, -bd); tot += bd; } });
     addCash(p, tot); fx.push(fxm(fmtD(tot), tot));
   }
   if (c.s && !(opt && opt.noStat)) c.s.forEach((d, i) => { if (d) { const a = addStat(p, i, d); fx.push(a ? fxm(PN[i] + ' ' + (a > 0 ? '+' : '') + a, a) : fxm(PN[i] + ' 한계 (' + statCap(p) + '점)', 0)); } });
@@ -1378,8 +1437,10 @@ async function promoTile(p){
   }
 }
 function applyLaw(rule){
-  const res = [];
-  G.players.forEach(o => {
+  const res = [], me = G.rd ? myP() : null;
+  if (G.rd) rdAll('L', rule);   // 동시 진행: 다른 사람에게는 방장이 라운드가 끝날 때 적용해요
+  G.players.forEach(o0 => {
+    const o = (G.rd && o0 !== me) ? clone(o0) : o0;   // 다른 사람은 복사본으로 결과 문구만 계산해요
     const add = (n, label) => { addCash(o, n); res.push(`${o.name} ${fmtD(n)}`); };
     if (rule === 'kids2') { if (o.kids >= 2) add(MS(500)); }
     else if (rule === 'rent') { if (!o.house && o.pos >= JOB_STOP) add(MS(200)); }
@@ -1398,6 +1459,9 @@ function applyLaw(rule){
   });
   return res;
 }
+/* 법안 효과를 한 사람에게만 적용해요 (동시 진행에서 방장이 사용) */
+function lawOn(rule, o){ const keep = G.players; G.players = [o]; try { applyLawNoRd(rule); } finally { G.players = keep; } }
+function applyLawNoRd(rule){ const rd = G.rd; G.rd = null; try { return applyLaw(rule); } finally { G.rd = rd; } }
 async function politicsEvent(p){
   if (p.job !== '국회의원' || p.retired) return;
   const rk = p.rank || 0;
@@ -1747,7 +1811,7 @@ async function familyTile(p){
   if (p.spouse && p.kids < 99) {
     const others = G.players.length - 1;
     p.kids++; p.ka = (p.ka || 0) + 1; (p.kl = p.kl || []).push([0, -1]);
-    G.players.forEach(o => { if (o !== p) { addCash(o, -GIFT); addCash(p, GIFT); } });
+    G.players.forEach(o => { if (o !== p) { rdCash(o, -GIFT); addCash(p, GIFT); } });
     render(); log(`${p.name}님 아이가 태어났어요 (자녀 ${p.kids}명)`);
     broadcast(`${p.name}님 가정에 아이가 태어났어요 · 축하금 ${fmtD(GIFT * others)}`, 3000);
     await ok('아이가 태어났어요', `${p.name}님 가정에 새 식구가 생겼어요.`,
@@ -1762,7 +1826,7 @@ const FATE_TXT = '1 한 명을 골라 빼앗기 · 2 한 명에게 선물 · 3 �
 function transfer(from, to, amt){
   if (from.pos < CAREER_STOP) amt = Math.min(amt, from.cash);
   if (amt <= 0) return 0;
-  addCash(from, -amt); addCash(to, amt); return amt;
+  rdCash(from, -amt); rdCash(to, amt); return amt;
 }
 async function fateTile(p){
   const others = G.players.filter(o => o !== p && !o.finished), sc = scOf(p);
@@ -1790,9 +1854,9 @@ async function fateTile(p){
   } else if (k === 'robAll') {
     let tot = 0; others.forEach(o => { tot += transfer(p, o, sc); }); title = '모두에게 빼앗겼어요…'; body = `모든 플레이어가 ${fmt(sc)}씩, 모두 ${fmt(tot)}을 가져갔어요.`; fx.push(fxm(fmtD(-tot), -1)); log(`${p.name}님이 모두에게 ${fmt(tot)} 빼앗김`);
   } else if (k === 'gain') {
-    const amt = 2 * sc; G.players.forEach(o => { addCash(o, amt); }); title = '모두 횡재!'; body = `하늘에서 돈이 쏟아졌어요. 모든 플레이어가 ${fmt(amt)}씩 받았어요.`; fx.push(fxm(fmtD(amt), 1)); log(`모두 횡재 +${fmt(amt)}`);
+    const amt = 2 * sc; G.players.forEach(o => { rdCash(o, amt); }); title = '모두 횡재!'; body = `하늘에서 돈이 쏟아졌어요. 모든 플레이어가 ${fmt(amt)}씩 받았어요.`; fx.push(fxm(fmtD(amt), 1)); log(`모두 횡재 +${fmt(amt)}`);
   } else {
-    const amt = 2 * sc; G.players.forEach(o => { if (o.pos < CAREER_STOP) addCash(o, -Math.min(amt, o.cash)); else addCash(o, -amt); }); title = '모두 손실…'; body = `갑작스러운 불운이 덮쳤어요. 모든 플레이어가 ${fmt(amt)}씩 잃었어요.`; fx.push(fxm(fmtD(-amt), -1)); log(`모두 손실 -${fmt(amt)}`);
+    const amt = 2 * sc; G.players.forEach(o => { if (!G.rd || o === myP()) { if (o.pos < CAREER_STOP) addCash(o, -Math.min(amt, o.cash)); else addCash(o, -amt); } }); rdAll('l', amt); title = '모두 손실…'; body = `갑작스러운 불운이 덮쳤어요. 모든 플레이어가 ${fmt(amt)}씩 잃었어요.`; fx.push(fxm(fmtD(-amt), -1)); log(`모두 손실 -${fmt(amt)}`);
   }
   render(); commit();
   broadcast(`⚡ ${p.name}님 · ${title} ${body}`, 3200);
@@ -1832,7 +1896,7 @@ const ptAvg = pt => (pt[2] + pt[3] + pt[4]) / 3;
 const needOf = rate => clamp(Math.round(rate * 10), 1, 9);
 async function rollDie(p, what, need){
   const r = 1 + Math.floor(Math.random() * 10);
-  G.spin = {seq: (G.spin ? G.spin.seq : 0) + 1, pid: p.id, roll: r, need}; commit();
+  if (!G.rd) { G.spin = {seq: (G.spin ? G.spin.seq : 0) + 1, pid: p.id, roll: r, need}; commit(); }
   await animateWheel(r, need); chk();
   log(`${p.name}님 ${what} · 룰렛 ${r}`);
   return r;
@@ -1915,7 +1979,7 @@ async function marryStop(p){
     const need = needOf(rate), r = await rollDie(p, '프러포즈', need);
     if (r <= need) {
       p.spouse = true; p.mDone = true; p.love = false; addCash(p, -WEDDING); const rsW = randStats(p, 2);
-      G.players.forEach(o => { if (o !== p) { addCash(o, -GIFT); addCash(p, GIFT); } });
+      G.players.forEach(o => { if (o !== p) { rdCash(o, -GIFT); addCash(p, GIFT); } });
       log(`${p.name}님 결혼 (룰렛 ${r} / ${need} 이하)`); broadcast(`${p.name}님이 결혼했어요 · 축의금 ${fmtD(GIFT * others)}`, 2800);
       await ok('결혼에 성공했어요!', `${pickOne(STORY.wedY)} (룰렛 ${r} · ${need} 이하면 성공)`, [fxm('식 비용 -' + fmt(WEDDING), -1), ...rsW]);
     } else {
@@ -2115,6 +2179,11 @@ async function finishLine(p){
   await ok(`${p.name}님 결승!`, '노후까지 무사히 마치고 결승선에 도착했어요. 이제 다른 사람을 기다려요.', []);
 }
 async function retire(p){
+  if (G.rd) {   // 동시 진행: 순위와 보너스는 라운드가 끝날 때 방장이 순서대로 정해요
+    p.retired = true; p.retireRank = 0; render(); log(`${p.name}님 은퇴`);
+    await ok(`${p.name}님 은퇴!`, '은퇴 칸에 도착했어요. 은퇴 순위와 보너스는 이번 라운드가 끝나면 정해져요. 노후 2줄을 지나 결승선까지 가요.', []);
+    commit(); return;
+  }
   p.retired = true; p.retireRank = ++G.retireCount;
   const b = RETIRE_BONUS[Math.min(p.retireRank, 6)];
   addCash(p, b); render(); log(`${p.name}님 은퇴 (${p.retireRank}번째)`);
@@ -2198,6 +2267,7 @@ async function gateEnd(p){
   p.sc = 0; p.gi = (p.gi || 0) + 1;
 }
 async function doTurn(){
+  if (G && G.rd && MODE === 'online') { rdRoll(); return; }
   if (!canAct()) return;
   await runTurn(async () => {
     const p = cur();
@@ -2227,8 +2297,314 @@ async function doTurn(){
     await finishTurn();
   });
 }
+/* ---------- 온라인 동시 진행 (라운드) ----------
+   모두가 한꺼번에 룰렛을 돌려요 → 결과창을 모두에게 보여 줘요 → 각자 자기 화면에서 동시에 진행해요 → 라운드 정리창을 보여 주고 다음 라운드로 가요.
+   내 말·내 돈 같은 내 정보는 내 화면이 정하고, 방장이 모두의 정보를 합쳐서 전체 상태를 보내요.
+   다른 사람에게 돈이 오가는 사건은 '효과 목록'으로 모아 두었다가 라운드가 끝날 때 방장이 한꺼번에 적용해요. */
+const RD_ABSENT_MS = 8000;
+let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdCardT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
+const myP = () => { if (!G || MODE !== 'online') return null; const i = G.players.findIndex(p => p.uid === myUid); return i >= 0 ? G.players[i] : null; };
+function rdNewRound(n, ps){
+  const rd = {n, ph: 'roll', rl: {}, dn: {}, q: {}, b: {}};
+  if (ps) { rd.ps = ps; rd.pa = Date.now(); }
+  G.players.forEach(p => { if (!p.finished && (p.skip > 0 || gateWait(p))) rd.rl[p.id] = 0; });   // 쉬는 사람·기다리는 사람은 룰렛 없이 진행해요
+  return rd;
+}
+function rdWaiting(){
+  if (!G || !G.rd) return [];
+  const rd = G.rd;
+  return G.players.filter(p => !p.finished && (rd.ph === 'roll' ? rd.rl[p.id] === undefined : !rd.dn[p.id]));
+}
+const rdIsWaiting = p => !!G && !!G.rd && !p.finished && (G.rd.ph === 'roll' ? G.rd.rl[p.id] === undefined : !G.rd.dn[p.id]);
+function rdCanRoll(){
+  if (!G || !G.rd || MODE !== 'online' || G.over || G.dr || acting || G.rd.ph !== 'roll') return false;
+  const p = myP(); if (!p || p.finished || G.rd.rl[p.id] !== undefined) return false;
+  return !(rdMine && rdMine.n === G.rd.n && rdMine.rv);
+}
+/* 다른 사람에게 가는 효과를 모아 둬요 */
+function rdQ(t, op, v){ if (rdMine && rdMine.xs.length < 40) rdMine.xs.push([t, op, v]); }
+function rdCash(o, n){ if (G.rd && MODE === 'online' && o !== myP()) rdQ(o.id, 'c', n); else addCash(o, n); }
+function rdAll(op, v){ if (G.rd && MODE === 'online') rdQ('*', op, v); }
+const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || (x[1] === 'L' && typeof x[2] === 'string' && x[2].length < 20));
+function rdApplyX(a, x){
+  const tg = x[0] === '*' ? G.players.filter(o => o !== a) : G.players.filter(o => o.id === x[0] && o !== a);
+  tg.forEach(o => {
+    if (x[1] === 'c') addCash(o, x[2]);
+    else if (x[1] === 'l') { if (o.pos < CAREER_STOP) addCash(o, -Math.min(x[2], o.cash)); else addCash(o, -x[2]); }
+    else if (x[1] === 'L') lawOn(x[2], o);
+  });
+}
+function rdAnnounce(text){
+  showToast(text, 3200);
+  if (rm && G) rm.emit('ev', {g: G.gid, k: 'toast', t: text, ms: 3200}).catch(() => {});
+}
+/* ----- 방장: 상태를 합치고 보내기 ----- */
+function rdFlush(){
+  rdFlushT = 0;
+  if (!G || MODE !== 'online' || !isHost()) return;
+  G.rev = (G.rev || 0) + 1; G.updatedAt = Date.now();
+  if (ROOM) { ROOM.g = clone(G); ROOM.status = G.over ? 'over' : 'playing'; }
+  sendState();
+  if (G.tid !== lastCommitTid) { lastCommitTid = G.tid; const t = G.tid; setTimeout(() => { if (G && G.tid === t && MODE === 'online') sendState(); }, 450); setTimeout(() => { if (G && G.tid === t && MODE === 'online') sendState(); }, 1800); }
+  if (G.over) renderAll(); else { render(); scheduleWalk(); }
+}
+function rdFlushSoon(now){
+  if (now) { clearTimeout(rdFlushT); rdFlush(); return; }
+  if (!rdFlushT) rdFlushT = setTimeout(rdFlush, 300);
+}
+function rdCheck(){
+  if (!isHost() || !G || !G.rd || G.over || G.dr) return;
+  if (rdWaiting().length) return;
+  if (G.rd.ph === 'roll') rdToPlay(); else rdSettle();
+}
+function rdToPlay(){
+  const rd = G.rd;
+  rd.ph = 'play'; rd.t = Date.now(); rd.b = {};
+  G.players.forEach(p => { if (p.finished) return; rd.b[p.id] = [p.pos, p.cash - p.debt]; if (rd.rl[p.id] === -1) rd.dn[p.id] = 1; });
+  G.tid++; rdFlushSoon(true); rdSync(); rdCheck();
+}
+function rdSettle(){
+  const rd = G.rd, act = G.players.filter(p => rd.b[p.id]);
+  G.players.forEach(a => { (rdX[a.id] || []).forEach(x => rdApplyX(a, x)); });   // 1) 다른 사람에게 미치는 효과
+  rdX = {};
+  const extra = {};
+  G.players.forEach(p => {   // 2) 은퇴 순위·보너스 (순서대로)
+    if (p.retired && !p.retireRank) {
+      p.retireRank = ++G.retireCount;
+      const b = RETIRE_BONUS[Math.min(p.retireRank, 6)];
+      addCash(p, b); (extra[p.id] = extra[p.id] || []).push(`${p.retireRank}번째로 은퇴 · 보너스 ${fmtD(b)}`);
+    }
+  });
+  const ps = act.map(p => ({i: p.id, r: rd.rl[p.id] === undefined ? 0 : rd.rl[p.id], a: rd.b[p.id][0], b: p.pos, c: Math.round((p.cash - p.debt) - rd.b[p.id][1]), l: (rdLN[p.id] || []).concat(extra[p.id] || []).slice(0, 7), f: p.finished ? 1 : 0}));   // 3) 라운드 정리
+  rdLN = {}; rdGot = {};
+  if (G.players.every(p => p.finished)) { G.over = true; G.tid++; rdFlushSoon(true); return; }
+  G.rd = rdNewRound(rd.n + 1, ps);
+  G.tid++; G.pending = '';
+  rdFlushSoon(true);
+  if (acting) {   // 방장 자신이 아직 진행 중이면(강제로 넘긴 경우) 지금 진행을 멈추고 새 상태로 돌아가요
+    const ng = clone(G); abortG = ng; abortTurn();
+    setTimeout(() => { if (!acting || abortG !== ng) return; acting = false; abortFlag = false; abortG = null; pendingReject = null; $('#modal').hidden = true; applyG(ng, true); }, 1500);
+  } else rdSync();
+  rdCheck();
+}
+function rdHostRoll(d){
+  if (!isHost() || !G || !G.rd || d.n !== G.rd.n || G.rd.ph !== 'roll' || G.over) return;
+  const p = G.players.find(x => x.id === d.i); if (!p || p.finished || p.uid !== d.u || G.rd.rl[p.id] !== undefined) return;
+  const v = Math.floor(+d.v); if (!(v >= 1 && v <= 10)) return;
+  G.rd.rl[p.id] = v; rdFlushSoon(); rdCheck();
+}
+function rdHostPu(d){
+  if (!isHost() || !G || !G.rd || d.n !== G.rd.n || G.rd.ph !== 'play' || G.over) return;
+  const rd = G.rd, idx = G.players.findIndex(p => p.id === d.i); if (idx < 0) return;
+  const pl = G.players[idx], key = rd.n + ':' + d.i, own = pl.uid === myUid;
+  if (d.u !== pl.uid) return;
+  const fin = !!d.fin;
+  if (!own) {
+    if (d.q <= (rd.q[d.i] || 0) && !(fin && !rdGot[key])) return;
+    if (rd.dn[d.i] && !(fin && !rdGot[key])) return;
+    let rec = null; try { rec = unpackG({pk: 1, players: [d.r]}).players[0]; } catch (e) { return; }
+    if (!rec || rec.id !== pl.id || !Array.isArray(rec.pr)) return;
+    while (rec.pr.length < NST) rec.pr.push(2);
+    G.players[idx] = rec;
+    rd.q[d.i] = Math.max(rd.q[d.i] || 0, d.q);
+  }
+  if (fin && !rdGot[key]) {
+    rdGot[key] = true;
+    rdX[d.i] = (Array.isArray(d.x) ? d.x : []).filter(rdOkX).slice(0, 40);
+    rdLN[d.i] = (Array.isArray(d.ln) ? d.ln : []).slice(0, 10).map(t => String(t).slice(0, 90));
+    if (d.fs && typeof d.fs === 'object') { if (!G.first) G.first = {}; Object.keys(d.fs).forEach(k => { if (Number.isInteger(+k) && G.first[k] === undefined) G.first[k] = +d.fs[k]; }); }
+    rd.dn[d.i] = 1;
+  }
+  rdFlushSoon(); rdCheck();
+}
+function rdHostTick(){
+  if (!isHost() || !G || !G.rd || G.over || G.dr) return;
+  refreshSeats(); if (!SEATS.some(q => q.uid === myUid)) return;
+  const now = Date.now(), rd = G.rd; let changed = false;
+  G.players.forEach(p => {
+    if (p.finished || !p.uid || p.uid === myUid || SEATS.some(q => q.uid === p.uid)) { delete rdAbs[p.id]; return; }
+    if (!rdAbs[p.id]) { rdAbs[p.id] = now; return; }
+    if (now - rdAbs[p.id] < RD_ABSENT_MS) return;
+    if (rd.ph === 'roll' && rd.rl[p.id] === undefined) { rd.rl[p.id] = -1; changed = true; }
+    else if (rd.ph === 'play' && !rd.dn[p.id]) { rd.dn[p.id] = 1; changed = true; }
+  });
+  if (changed) { rdAnnounce('연결이 끊긴 사람은 이번 라운드를 건너뛰어요.'); rdFlushSoon(); }
+  rdCheck();
+}
+/* 방장: 기다리는 사람을 넘겨요 (두 번 눌러야 실행) */
+function rdForce(){
+  const fb = $('#forceBtn');
+  if (!isHost() || !G || !G.rd || G.over || G.dr) return;
+  const w = rdWaiting(); if (!w.length) return;
+  if (!rdForceArm) {
+    rdForceArm = 1; fb.textContent = '한 번 더 누르면 넘겨요';
+    clearTimeout(rdForceT); rdForceT = setTimeout(() => { rdForceArm = 0; if (G && G.rd) renderTurn(); }, 3000);
+    return;
+  }
+  clearTimeout(rdForceT); rdForceArm = 0;
+  const names = w.map(p => p.name).join(', ');
+  if (G.rd.ph === 'roll') { w.forEach(p => { G.rd.rl[p.id] = 1 + Math.floor(Math.random() * 10); }); rdAnnounce(`방장이 ${names}님 대신 룰렛을 돌렸어요.`); }
+  else { w.forEach(p => { G.rd.dn[p.id] = 1; }); rdAnnounce(`방장이 ${names}님을 건너뛰고 다음으로 넘겼어요.`); }
+  rdFlushSoon(true); rdCheck(); renderTurn();
+}
+/* ----- 각자: 룰렛 · 진행 · 보고 ----- */
+function rdSync(){
+  if (!G || !G.rd || MODE !== 'online' || G.over || G.dr) return;
+  const rd = G.rd, me = myP();
+  if (!rdMine || rdMine.n !== rd.n) rdMine = {n: rd.n, q: me ? (rd.q[me.id] || 0) : 0, ln: [], xs: [], fs: {}, began: false, fin: false, rv: 0, shown: false};
+  if (rd.ps && rdSumN !== rd.n && rd.ph === 'roll') { rdSumN = rd.n; rdShowSum(rd); }
+  if (rd.ph === 'play' && !rdMine.shown) {
+    rdMine.shown = true; rdShowRolls(rd);
+    clearTimeout(rdWinT); rdWinT = setTimeout(rdBeginPlay, RM ? 200 : 3300);
+  }
+}
+function rdSendRoll(){
+  const p = myP(); if (!p || !rdMine || !rdMine.rv || !G || !G.rd) return;
+  const d = {g: G.gid, k: 'rl', n: rdMine.n, i: p.id, v: rdMine.rv, u: myUid};
+  if (isHost()) { rdHostRoll(d); return; }
+  if (rm) rm.emit('ev', d).catch(() => {});
+}
+function rdRoll(){
+  if (!rdCanRoll()) return;
+  rdSync();
+  if (!rdMine || rdMine.rv) return;
+  const r = 1 + Math.floor(Math.random() * 10); rdMine.rv = r;
+  animateWheel(r); rdSendRoll(); render();
+}
+function rdSendPu(){
+  const p = myP(); if (!p || !rdMine || !G || !G.rd) return;
+  rdMine.q++; rdLastPu = Date.now();
+  const d = {g: G.gid, k: 'pu', n: rdMine.n, i: p.id, q: rdMine.q, u: myUid, fin: rdMine.fin ? 1 : 0};
+  if (rdMine.fin) { d.x = rdMine.xs; d.ln = rdMine.ln.slice(0, 10); d.fs = rdMine.fs; }
+  if (isHost()) { rdHostPu(d); return; }
+  if (!rm) return;
+  d.r = packG({players: [p]}).players[0];
+  let js = JSON.stringify(d);
+  while (utf8len(js) > 3700 && d.ln && d.ln.length) { d.ln.pop(); js = JSON.stringify(d); }
+  rm.emit('ev', d).catch(() => {});
+}
+function rdPush(){
+  if (!rdMine || !rdMine.began || rdMine.fin || !acting) return;
+  const now = Date.now();
+  if (now - rdLastPu >= 450) { rdSendPu(); return; }
+  if (!rdSendT) rdSendT = setTimeout(() => { rdSendT = 0; if (rdMine && rdMine.began && !rdMine.fin && acting) rdSendPu(); }, 450 - (now - rdLastPu));
+}
+function rdFinishNow(){ if (!rdMine) return; rdMine.fin = true; rdSendPu(); render(); }
+function rdBeginPlay(){
+  clearTimeout(rdWinT); rdWinT = 0;
+  if (!G || !G.rd || MODE !== 'online' || G.over || G.rd.ph !== 'play' || acting) return;
+  const p = myP(); if (!p || p.finished || G.rd.dn[p.id]) return;
+  if (!rdMine || rdMine.n !== G.rd.n) rdSync();
+  if (!rdMine || rdMine.began || rdMine.fin) return;
+  rdMine.began = true;
+  if ((G.rd.q[p.id] || 0) > 0) { rdFinishNow(); return; }   // 다시 들어왔는데 이미 진행하던 기록이 있으면 거기서 마무리해요
+  const r = G.rd.rl[p.id] || 0;
+  runRound(() => roundBody(p, r));
+}
+async function roundBody(p, r){
+  const g = gateOf(p);
+  if (p.skip > 0) {
+    if (g) p.sc = (p.sc || 0) + 1;
+    p.skip--; log(`${p.name}님은 이번 턴을 쉽니다.`);
+    await ok(`${p.name}님은 이번 턴을 쉬어요`, '앞선 사건 때문에 한 번 쉬어요.');
+    await gateEnd(p);
+  } else {
+    if (g) p.sc = (p.sc || 0) + 1;
+    if (g && p.pos >= g.to) {
+      log(`${p.name}님은 ${g.name}에서 기다리는 중 · 사건이 일어나요 (${p.sc}/${g.n}턴)`);
+      await eventTile(p);
+      { const rsG = randStats(p, 2); render(); log(`${p.name}님 일찍 도착한 보너스 · ${fxT(rsG)}`); }
+      await gateEnd(p);
+    } else {
+      if (!(r >= 1 && r <= 10)) r = 1 + Math.floor(Math.random() * 10);
+      await politicsEvent(p);
+      if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired) { p.tn = (p.tn || 0) + 1; if (p.tn % 3 === 0) await payday(p); }
+      await moveBy(p, r);
+      await loveDrift(p);
+      await gateEnd(p);
+    }
+  }
+  await tickKids(p);
+  rdMine.fin = true; rdSendPu(); render();
+}
+async function runRound(fn){
+  acting = true; abortFlag = false; renderLive(null); render();
+  let aborted = false, crashed = false;
+  try { await fn(); }
+  catch (e) { if (e !== ABORT) { crashed = true; try { console.error(e); } catch (x) {} } else aborted = true; }
+  finally { acting = false; renderLive(null); }
+  const wasAborted = abortFlag; abortFlag = false;
+  if (crashed && !aborted && !wasAborted) {   // 예상 못 한 오류가 나도 멈추지 않고 내 진행을 마친 걸로 해요
+    try { $('#modal').hidden = true; $('#sheet').onclick = null; pendingReject = null; if (rdMine) { log(`${(myP() || {}).name || ''}님의 진행에 문제가 생겨 마무리했어요.`); rdMine.fin = true; rdSendPu(); } renderAll(); } catch (x) {}
+    return;
+  }
+  if (aborted || wasAborted) { if (abortG) { const g = abortG; abortG = null; applyG(g, true); } else if (MODE === 'online' && ROOM) applyRoom(); return; }
+  render();
+}
+function rdTick(){
+  if (!G || !G.rd || MODE !== 'online' || G.over) return;
+  const now = Date.now(); rdTickAt = now;
+  if (isHost()) rdHostTick();
+  rdSync();
+  const me = myP(); if (!me || !rdMine || rdMine.n !== G.rd.n) return;
+  if (G.rd.ph === 'roll' && rdMine.rv && G.rd.rl[me.id] === undefined) rdSendRoll();
+  if (G.rd.ph === 'play' && !isHost()) {
+    if (rdMine.fin) { if (!G.rd.dn[me.id] || now - rdLastPu > 7000) rdSendPu(); }
+    else if (rdMine.began && acting && now - rdLastPu > 2500) rdSendPu();
+  }
+  if (G.rd.ph === 'play' && !acting && !rdMine.began && !rdWinT && rdMine.shown) rdBeginPlay();
+}
+/* 빚 갚기: 룰렛을 돌리기 전에만 할 수 있어요. 방장이 내 정보를 대신 고쳐 줘요 */
+function rdRepay(){
+  const p = myP(); if (!p || !rdCanRoll()) return;
+  if (isHost()) { rdHostRepay({n: G.rd.n, i: p.id, u: myUid}); return; }
+  const x = Math.min(p.cash, p.debt); if (x <= 0) return;
+  p.cash -= x; p.debt -= x; render();
+  if (rm) rm.emit('ev', {g: G.gid, k: 'rp', n: G.rd.n, i: p.id, u: myUid}).catch(() => {});
+}
+function rdHostRepay(d){
+  if (!isHost() || !G || !G.rd || d.n !== G.rd.n || G.rd.ph !== 'roll' || G.over) return;
+  const p = G.players.find(x => x.id === d.i); if (!p || p.uid !== d.u || p.finished || G.rd.rl[p.id] !== undefined) return;
+  const x = Math.min(p.cash, p.debt); if (x <= 0) return;
+  p.cash -= x; p.debt -= x; log(`${p.name}님이 빚 ${fmt(x)}을 갚았어요.`);
+  rdFlushSoon(true);
+}
+/* ----- 창: 룰렛 결과 · 라운드 정리 ----- */
+function rdHideCard(){ clearTimeout(rdCardT); rdCardT = 0; const c = document.getElementById('rdcard'); if (c) c.hidden = true; }
+function rdOpenCard(head, title, body, foot, ms, kind){
+  const c = document.getElementById('rdcard'); if (!c) return;
+  c.dataset.kind = kind;
+  c.querySelector('.lvc-h').textContent = head;
+  c.querySelector('.lvc-t').textContent = title;
+  document.getElementById('rdb').innerHTML = body;
+  document.getElementById('rdgo').hidden = kind !== 'roll';
+  document.getElementById('rdft').textContent = foot;
+  c.hidden = false;
+  const lc = document.getElementById('lvcard'); if (lc) lc.hidden = true;
+  clearTimeout(rdCardT); rdCardT = setTimeout(rdHideCard, ms);
+}
+const rdDot = p => `<span class="dot sm" style="background:var(--p${pc(p)})">${esc(initial(p))}</span>`;
+function rdShowRolls(rd){
+  const me = myP(), rows = G.players.filter(p => !p.finished && rd.rl[p.id] !== undefined).map(p => {
+    const v = rd.rl[p.id], lab = v > 0 ? '' : v < 0 ? '자리 비움' : (p.skip > 0 ? '쉬는 중' : '사건만 겪어요');
+    return `<div class="rdrow${me && me.id === p.id ? ' me' : ''}">${rdDot(p)}<span class="rn">${esc(p.name)}${me && me.id === p.id ? ' (나)' : ''}</span>${v > 0 ? `<span class="rv">${v}</span>` : `<span class="rv sm">${lab}</span>`}</div>`;
+  }).join('');
+  rdOpenCard(`라운드 ${rd.n}`, '🎲 룰렛 결과', rows, '잠시 뒤 모두 동시에 진행해요', RM ? 1500 : 9000, 'roll');
+}
+function rdShowSum(rd){
+  const ps = rd.ps || [];
+  const rows = ps.map(s => {
+    const p = G.players.find(x => x.id === s.i); if (!p) return '';
+    const mv = s.a !== s.b ? `${s.a} → ${s.b}번 칸` : '제자리', mon = s.c ? ` · 자산 ${s.c > 0 ? '+' : '−'}${fmt(Math.abs(s.c))}` : '';
+    const nm = p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), clean = t => String(t).replace(new RegExp('^' + nm + '님의 선택 · '), '선택 · ').replace(new RegExp('^' + nm + '님(은|이|의)? ?· ?'), '').replace(new RegExp('^' + nm + '님(은|이|의|과|도)? '), '');
+    const seen = new Set(), ls = (s.l || []).map(clean).filter(t => t && !seen.has(t) && seen.add(t));
+    return `<div class="rdp"><div class="rdp-h">${rdDot(p)}<b>${esc(p.name)}</b><small>${s.r > 0 ? '🎲' + s.r + ' · ' : ''}${mv}${mon}${s.f ? ' · 결승!' : ''}</small></div>${ls.length ? '<ul>' + ls.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}</div>`;
+  }).join('');
+  rdOpenCard(`라운드 ${rd.n - 1}`, '📋 라운드 정리', rows, '룰렛을 돌리면 이 창은 결과창으로 바뀌어요', 60000, 'sum');
+}
+
 async function maybeAutoSkip(){
-  if (!G || G.over || G.dr || acting || !isMyTurn()) return;
+  if (!G || G.rd || G.over || G.dr || acting || !isMyTurn()) return;
   const p = cur();
   if (p.skip <= 0) { if (gateWait(p)) await doTurn(); return; }
   await runTurn(async () => {
@@ -2240,7 +2616,7 @@ async function maybeAutoSkip(){
   });
 }
 async function forceSkip(auto){
-  if (!G || G.over || G.dr || isMyTurn() || MODE !== 'online') return;
+  if (!G || G.rd || G.over || G.dr || isMyTurn() || MODE !== 'online') return;
   log(auto === true ? `${cur().name}님의 연결이 끊겨 차례를 넘겼어요.` : `${cur().name}님이 자리를 비워 차례를 넘겼어요.`);
   advanceTurn(); render(); await commit();
 }
@@ -2249,6 +2625,7 @@ let forceArm = 0, forceT = null;
 function hostForceNext(){
   const fb = $('#forceBtn');
   if (!isHost() || !G || G.over || G.dr) return;
+  if (G.rd) { rdForce(); return; }
   if (!forceArm) {
     forceArm = 1; fb.textContent = '한 번 더 누르면 넘겨요';
     clearTimeout(forceT); forceT = setTimeout(() => { forceArm = 0; fb.textContent = '방장 · 강제로 다음 차례'; }, 3000);
@@ -2284,7 +2661,7 @@ function hostEndGame(){
   }
   clearTimeout(endT); endArm = 0; eb.textContent = '방장 · 게임 끝내기';
   const wasActing = acting, oldLog = G.log;
-  G = clone(ROOM && ROOM.g && ROOM.g.gid === G.gid ? (newerSt(G, ROOM.g) && !wasActing ? G : ROOM.g) : G); G.log = oldLog;
+  if (!G.rd) { G = clone(ROOM && ROOM.g && ROOM.g.gid === G.gid ? (newerSt(G, ROOM.g) && !wasActing ? G : ROOM.g) : G); G.log = oldLog; }
   log('방장이 게임을 끝냈어요. 지금까지의 점수로 결과를 보여 줘요.');
   G.tid++; G.pending = ''; G.over = true; G.dr = null; G.rev = (G.rev || 0) + 1; G.updatedAt = Date.now(); G.spin = null;
   if (ROOM) { ROOM.g = clone(G); ROOM.status = 'over'; }
@@ -2346,7 +2723,7 @@ function seatCheck(){
 /* 지금 차례인 사람이 방에서 사라지면(앱 종료·연결 끊김) 10초 뒤에 남은 사람 중 한 명이 대신 넘겨요 */
 let absentSince = 0, absentKey = '';
 function watchAbsent(){
-  if (MODE !== 'online' || !rm || !ROOM || !G || G.over || G.dr) { absentSince = 0; return; }
+  if (MODE !== 'online' || !rm || !ROOM || !G || G.over || G.dr || G.rd) { absentSince = 0; return; }
   const p = cur();
   if (!p || !p.uid || p.uid === myUid) { absentSince = 0; return; }
   refreshSeats();
@@ -2518,7 +2895,7 @@ function onPeersChange(ch){
     if (G && G.over && ROOM.status !== 'lobby' && !hs.pl) toLobby(G.gid);
     else if (!G && hs.pl && Date.now() - helloAt > 2500) { helloAt = Date.now(); rm.emit('ev', {k: 'hello', u: myUid}).catch(() => {}); }
   } else if (!orphanT) orphanT = setTimeout(() => { orphanT = 0; promoteHost(); }, 2500);
-  if (ch && G && !G.over && ch.joined && ch.joined.some(x => !x.isMe) && (G.dr ? isHost() : (G.players[G.turn] && G.players[G.turn].uid === myUid))) sendState();
+  if (ch && G && !G.over && ch.joined && ch.joined.some(x => !x.isMe) && stAuthor()) sendState();
   if (!G && ROOM.status === 'lobby' && !$('#lobby').hidden) renderLobby();
 }
 function promoteHost(){
@@ -2547,13 +2924,17 @@ const newerSt = (a, b) => a.tid !== b.tid ? a.tid > b.tid : (a.rev || 0) !== (b.
 function applyG(g, force){
   if (!g || g.ver !== 2) return;
   const same = !!G && g.gid === G.gid;
+  if (!same) { rdMine = null; rdSumN = 0; rdGot = {}; rdX = {}; rdLN = {}; rdAbs = {}; rdHideCard(); }
   if (!force && same && !newerSt(g, G)) return;  // 오래된 소식은 무시
   if (acting && !force) {
-    if (!same || g.tid > G.tid) { abortG = g; abortTurn(); } 
-    return;
+    const keepRound = same && !!G.rd && !!g.rd && g.rd.n === G.rd.n && g.tid === G.tid && !g.over && meIdx() >= 0;   // 동시 진행 중에는 내 진행을 멈추지 않고 다른 사람 정보만 받아요
+    if (!keepRound) { if (!same || g.tid > G.tid) { abortG = g; abortTurn(); } return; }
   }
   const prev = G;
+  let keepMe = null;
+  if (same && prev.rd && g.rd && prev.rd.n === g.rd.n && g.rd.ph === 'play' && meIdx() >= 0 && rdMine && rdMine.n === g.rd.n && (rdMine.began || rdMine.fin)) keepMe = prev.players[meIdx()];   // 진행 중·진행 후에는 내 정보가 가장 새로워요
   G = clone(g);
+  if (keepMe) { const j = G.players.findIndex(q => q.id === keepMe.id); if (j >= 0) G.players[j] = keepMe; }
   if (MODE === 'online' && CODE && G.players.some(q => q.uid === myUid)) lsSet(seatKey(), myUid);
   G.players.forEach(q => { if (q.pr) while (q.pr.length < NST) q.pr.push(2); });
   G.log = same && prev.log ? prev.log : (Array.isArray(g.log) ? g.log.slice() : []);
@@ -2563,7 +2944,7 @@ function applyG(g, force){
     if (G.msg && (!prev.msg || prev.msg.seq !== G.msg.seq)) showToast(G.msg.text, G.msg.ms || 2400);
   }
   renderAll();
-  if (!G.over) { scheduleWalk(); maybeAutoSkip(); }
+  if (!G.over) { scheduleWalk(); if (G.rd) rdSync(); else maybeAutoSkip(); }
 }
 /* ---------- 채팅 ---------- */
 let chatStick = true;   // 맨 아래를 보고 있으면 새 메시지가 올 때 따라 내려가요
@@ -2662,8 +3043,10 @@ function finishDraw(){
   const d = G.dr, no = p => d.perm[d.picks[p.id]];
   G.players = G.players.slice().sort((a, b) => no(a) - no(b));
   G.turn = 0; G.dr = null;
+  if (MODE === 'online') { G.rd = rdNewRound(1); G.tid++; rdMine = null; }   // 온라인은 모두 동시에 진행해요
   log('순서가 정해졌어요 · ' + G.players.map((p, i) => `${i + 1}번 ${p.name}`).join(', '));
   commit(); render(); renderAll();
+  if (G.rd) { rdFlushSoon(true); rdSync(); rdCheck(); }
 }
 function autoDraw(){
   const d = G.dr; if (!d) return;
@@ -2737,7 +3120,11 @@ function onEv(m){
   if (d.k === 'close') { if (fromHost) leaveRoom('방이 닫혔어요.'); return; }
   if (d.k === 'rematch') { if (fromHost && G && d.g === G.gid) toLobby(d.g); return; }
   if (!G || d.g !== G.gid) return;
+  if (d.k === 'rl') { rdHostRoll(d); return; }
+  if (d.k === 'pu') { rdHostPu(d); return; }
+  if (d.k === 'rp') { rdHostRepay(d); return; }
   if (d.k === 'sig') {   // 서로 상태를 확인해서, 내가 더 새로우면 바로 보내 줘요
+    if (G.rd && !isHost()) return;
     const o = {tid: d.t, rev: d.r, updatedAt: d.u};
     if (newerSt(G, o)) setTimeout(() => { if (G && MODE === 'online' && newerSt(G, o)) sendState(); }, 40 + Math.random() * 260);
     return;
@@ -2752,6 +3139,7 @@ function onEv(m){
   if (d.k === 'log') { G.log.unshift(String(d.t)); if (G.log.length > 40) G.log.length = 40; renderLog(); }
   else if (d.k === 'toast') showToast(String(d.t), d.ms || 2400);
   else if (d.k === 'live') {
+    if (G.rd) return;
     if (d.l && d.l.o && d.l.o.length) { showLiveCard(d.l); renderLive(null); }
     else { if (d.l && d.l.nt) liveCardNote(d.l.t); renderLive(d.l); }
   }
@@ -3014,7 +3402,8 @@ const JOBLIST = '<h3>💼 직업 목록</h3><p class="jnote">금액은 연봉이
 const RULES = '<div class="rules">' +
   '<h3>🎯 목표</h3><ul>' +
   '<li>유아에서 시작해 <b>300칸</b>을 지나 은퇴, 결승선까지! 끝났을 때 <b>점수가 가장 높은 사람</b>이 승리해요.</li>' +
-  '<li>룰렛(1~10)으로 이동해요. <b>금색 칸</b>(입학·졸업·취업·은퇴)은 지나치지 않고 꼭 멈춰요.</li></ul>' +
+  '<li>룰렛(1~10)으로 이동해요. <b>금색 칸</b>(입학·졸업·취업·은퇴)은 지나치지 않고 꼭 멈춰요.</li>' +
+  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 결과창이 뜨면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠요. 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
   '<h3>⏱ 졸업 전 제한</h3><ul>' +
   '<li>금색 칸까지 정해진 턴 안에 도착해야 해요. 초등 2 · 중 3 · 고 5 · 졸업 5턴.</li>' +
   '<li>일찍 도착하면 남은 턴마다 사건이 자동 발생하고 보너스(능력치 2개 랜덤 상승)를 받아요. 늦으면 강제 이동해요.</li></ul>' +
@@ -3144,6 +3533,8 @@ function bind(){
   $('#seatBtn').addEventListener('click', showSeatPicker);
   $('#endBtn').addEventListener('click', hostEndGame);
   $('#lvx').addEventListener('click', hideLiveCard);
+  $('#rdx').addEventListener('click', rdHideCard);
+  $('#rdgo').addEventListener('click', () => { rdHideCard(); rdBeginPlay(); });
   $('#startOnline').addEventListener('click', hostStart);
   $('#leaveLobby').addEventListener('click', () => leaveRoom());
   $('#seats').addEventListener('change', e => {
@@ -3190,8 +3581,9 @@ function bind(){
   $('#players').addEventListener('click', e => {
     const b = e.target.closest('[data-repay]');
     if (!b || !canAct()) return;
-    const p = G.players.find(x => x.id === +b.dataset.repay); if (!p || p !== cur()) return;
+    const p = G.players.find(x => x.id === +b.dataset.repay); if (!p || p !== (G.rd ? myP() : cur())) return;
     const x = Math.min(p.cash, p.debt);
+    if (G.rd) { rdRepay(); return; }
     p.cash -= x; p.debt -= x; log(`${p.name}님이 빚 ${fmt(x)}을 갚았어요.`); render(); commit();
   });
   $('#rulesBtn').addEventListener('click', () => {
@@ -3222,14 +3614,14 @@ function boot(){
   $('#setupRules').innerHTML = '<h2>게임 규칙</h2>' + RULES;
   bind(); renderHomeStatus(); initCaps();
   window.addEventListener('hashchange', tryInvite);
-  setInterval(() => { sendSig(); watchAbsent(); seatCheck(); }, 2000);
+  setInterval(() => { sendSig(); watchAbsent(); seatCheck(); rdTick(); }, 2000);
   document.addEventListener('visibilitychange', () => {   // 다른 앱에 갔다 돌아오면 바로 최신 상태로 맞춰요
     if (document.hidden || MODE !== 'online' || !rm || !G) return;
-    sendSig(); rm.emit('ev', {k: 'hello', u: myUid}).catch(() => {});
+    sendSig(); rm.emit('ev', {k: 'hello', u: myUid}).catch(() => {}); rdTick();
   });
   setInterval(() => {
     if (MODE !== 'online' || !rm || !G || document.hidden || Date.now() - lastSent < 4500) return;
-    if (G.over ? isHost() : (G.dr ? isHost() : (G.players[G.turn] && G.players[G.turn].uid === myUid))) sendState();
+    if (stAuthor()) sendState();
   }, 5000);
 }
 boot();
