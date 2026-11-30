@@ -1507,7 +1507,7 @@ function renderPlayers(){
   }).join('');
 }
 function renderTurnRd(){
-  const rd = G.rd, me = myP(), w = rdWaiting(), act = G.players.filter(q => !q.finished), nd = act.length - w.length, mine = canAct();
+  const rd = G.rd, me = myP(), w = rdWaiting(), act = G.players.filter(q => !q.finished), nd = act.length - w.length, mine = canAct(), lock = rdsLeft();
   $('#who').innerHTML = `<span class="dot" style="background:var(--p${me ? pc(me) : 7})">${me ? esc(initial(me)) : '👀'}</span><span>라운드 ${rd.n} · ${rd.ph === 'roll' ? '룰렛을 돌려요' : '각자 진행해요'}</span>`;
   const names = w.slice(0, 4).map(q => q.name).join(', ') + (w.length > 4 ? ` 외 ${w.length - 4}명` : '');
   let hint, btn;
@@ -1517,7 +1517,7 @@ function renderTurnRd(){
   else if (rd.ph === 'roll') {
     const gt = gateOf(me), gl = gt ? (gateWait(me) ? ` · ${gt.name}에서 기다리는 중 (${gt.n - (me.sc || 0)}턴 남음)` : ` · ${gt.name}까지 ${Math.max(0, gt.n - (me.sc || 0))}턴 안에 도착`) : '';
     const where = `${me.retired ? '노후' : STAGE_NAME[stageOf(me.pos)]} · ${me.pos}번 칸 · ${me.retired ? '결승' : '은퇴'}까지 ${(me.retired ? LAST : RETIRE) - me.pos}칸${gl}`;
-    if (mine) { hint = `${where} · 룰렛을 돌려 주세요 (${nd}/${act.length}명 완료)`; btn = '룰렛 돌리기'; }
+    if (mine) { hint = lock ? `${where} · 정리 카드를 읽어 보세요 · ${lock}초 뒤에 돌릴 수 있어요 (${nd}/${act.length}명 완료)` : `${where} · 룰렛을 돌려 주세요 (${nd}/${act.length}명 완료)`; btn = lock ? `룰렛 돌리기 (${lock})` : '룰렛 돌리기'; }
     else if (rd.rl[me.id] === 0) { hint = `이번 라운드는 룰렛 없이 진행해요 · 다른 사람 룰렛을 기다려요 (${nd}/${act.length}명)`; btn = '기다리는 중'; }
     else { hint = `룰렛 완료 · 모두 돌리면 결과를 보여 줘요 (${nd}/${act.length}명)${w.length ? ' · 남은 사람: ' + names : ''}`; btn = '기다리는 중'; }
   } else {
@@ -1527,7 +1527,7 @@ function renderTurnRd(){
   }
   if (!me && MODE === 'online') hint = '관전 중 · ' + hint.replace(/^관전 중 · /, '');
   $('#hint').textContent = hint;
-  $('#spin').disabled = !mine; $('#spin').textContent = btn;
+  $('#spin').disabled = !mine || lock > 0; $('#spin').textContent = btn;
   $('#skipBtn').hidden = true;
   { const fb = $('#forceBtn'); fb.hidden = !(isHost() && !G.over && !G.dr && w.length > 0); if (!rdForceArm) fb.textContent = rd.ph === 'roll' ? '방장 · 안 돌린 사람 대신 돌리기' : '방장 · 기다리는 사람 넘기기'; }
   $('#seatBtn').hidden = !(!G.over && meIdx() < 0 && absentPlayers().length > 0);
@@ -2890,6 +2890,7 @@ async function doTurn(){
 const RD_ABSENT_MS = 8000;
 let rdsS = null, rdLastSum = null, rdEvs = {}, rdPrevPe = null;
 let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdCardT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
+let RDS_LOCK = 7000, rdsLockUntil = 0, rdsLockN = 0, rdsTickT = 0, rdsTickLast = -1;   // 라운드 정리 카드가 뜨면 읽을 시간을 주려고 7초 동안 룰렛 버튼을 막아요
 const myP = () => { if (!G || MODE !== 'online') return null; const i = G.players.findIndex(p => p.uid === myUid); return i >= 0 ? G.players[i] : null; };
 function rdNewRound(n, ps){
   const rd = {n, ph: 'roll', rl: {}, dn: {}, q: {}, b: {}};
@@ -3040,7 +3041,7 @@ function rdSync(){
   if (!G || !G.rd || MODE !== 'online' || G.over || G.dr) return;
   const rd = G.rd, me = myP();
   if (!rdMine || rdMine.n !== rd.n) { if (rdMine && rdMine.pe) rdPrevPe = {d: rdMine.pe, t: Date.now(), last: Date.now()}; rdMine = {n: rd.n, q: me ? (rd.q[me.id] || 0) : 0, ln: [], ev: [], pe: null, xs: [], fs: {}, began: false, fin: false, rv: 0, shown: false}; }
-  if (rd.ps && rdSumN !== rd.n && rd.ph === 'roll') { rdSumN = rd.n; rdsOpen(rd.n - 1, rd.ps); }
+  if (rd.ps && rdSumN !== rd.n && rd.ph === 'roll') { rdSumN = rd.n; rdsLockStart(rd.n); rdsOpen(rd.n - 1, rd.ps); }
   if (rd.ph === 'play' && rdsS) rdsClose();   // 룰렛 결과가 나오면 정리 카드는 닫아요
   if (rdsS) rdsFoot();
   if (rd.ph === 'play' && !rdMine.shown) {
@@ -3055,7 +3056,7 @@ function rdSendRoll(){
   if (rm) rm.emit('ev', d).catch(() => {});
 }
 function rdRoll(){
-  if (!rdCanRoll()) return;
+  if (!rdCanRoll() || rdsLeft() > 0) return;
   rdSync();
   if (!rdMine || rdMine.rv) return;
   const r = 1 + Math.floor(Math.random() * 10); rdMine.rv = r;
@@ -3229,8 +3230,21 @@ function rdsGo(i){
   rdsS.idx = Math.max(0, i); rdsRender();
   const c = rdsEl('rdsCard'); if (c) c.scrollTop = 0;
 }
+function rdsLeft(){ return (G && G.rd && G.rd.n === rdsLockN && G.rd.ph === 'roll') ? Math.max(0, Math.ceil((rdsLockUntil - Date.now()) / 1000)) : 0; }   // 룰렛이 잠겨 있는 남은 초
+function rdsLockStart(n){
+  rdsLockN = n; rdsLockUntil = Date.now() + RDS_LOCK; rdsTickLast = -1; clearInterval(rdsTickT); rdsTickT = 0;
+  if (!RDS_LOCK) return;
+  const tick = () => {
+    const left = rdsLeft();
+    if (left !== rdsTickLast) { rdsTickLast = left; if (G && G.rd && MODE === 'online') { renderTurn(); if (rdsS) rdsFoot(); } }
+    if (!left) { clearInterval(rdsTickT); rdsTickT = 0; }
+  };
+  rdsTickT = setInterval(tick, 200); setTimeout(tick, 0);   // 시작하자마자 메인 버튼도 잠가요
+}
 function rdsFoot(){
-  const b = rdsEl('rdsRoll'); if (b) b.hidden = !rdCanRoll();
+  const b = rdsEl('rdsRoll'); if (!b) return;
+  b.hidden = !rdCanRoll();
+  const n = rdsLeft(); b.disabled = n > 0; b.textContent = n > 0 ? `🎲 룰렛 돌리기 (${n})` : '🎲 룰렛 돌리기';
 }
 function rdsRender(keepScroll){
   const s = rdsS; if (!s || !G) return;
@@ -4065,7 +4079,7 @@ const RULES = '<div class="rules">' +
   '<h3>🎯 목표</h3><ul>' +
   '<li>유아에서 시작해 <b>300칸</b>을 지나 은퇴, 결승선까지! 끝났을 때 <b>점수가 가장 높은 사람</b>이 승리해요.</li>' +
   '<li>룰렛(1~10)으로 이동해요. <b>금색 칸</b>(입학·졸업·취업·은퇴)은 지나치지 않고 꼭 멈춰요.</li>' +
-  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 결과창이 뜨면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠요. 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
+  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 결과창이 뜨면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠요. 정리창을 읽을 시간을 주려고 <b>7초 동안은 룰렛을 돌릴 수 없어요</b>. 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
   '<h3>⏱ 졸업 전 제한</h3><ul>' +
   '<li>금색 칸까지 정해진 턴 안에 도착해야 해요. 초등 2 · 중 3 · 고 5 · 졸업 5턴.</li>' +
   '<li>일찍 도착하면 남은 턴마다 사건이 자동 발생하고 보너스(능력치 2개 랜덤 상승)를 받아요. 늦으면 강제 이동해요.</li></ul>' +
@@ -4207,7 +4221,7 @@ function bind(){
   $('#rdsPrev').addEventListener('click', () => rdsS && rdsGo(rdsS.idx - 1));
   $('#rdsNext').addEventListener('click', () => rdsS && rdsGo(rdsS.idx + 1));
   $('#rdsClose').addEventListener('click', rdsClose);
-  $('#rdsRoll').addEventListener('click', () => { rdsClose(); rdRoll(); });
+  $('#rdsRoll').addEventListener('click', () => { if (rdsLeft() > 0) return; rdsClose(); rdRoll(); });
   $('#rdsDots').addEventListener('click', e => { const b = e.target.closest('.rds-dot'); if (b) rdsGo(+b.dataset.j); });
   $('#rds').addEventListener('click', e => { if (e.target === $('#rds')) rdsClose(); });
   $('#sumBtn').addEventListener('click', () => { if (rdLastSum) rdsOpen(rdLastSum.n, rdLastSum.ps, 0); });
