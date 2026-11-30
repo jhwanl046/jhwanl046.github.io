@@ -911,6 +911,7 @@ function unpackG(g){
   });
   return o;
 }
+function sendSig(){ if (MODE === 'online' && rm && G) rm.emit('ev', {g: G.gid, k: 'sig', t: G.tid, r: G.rev || 0, u: G.updatedAt || 0}).catch(() => {}); }
 function emitEv(k, t, ms){
   if (!rm || !G) return;
   rm.emit('ev', {g: G.gid, k, t: String(t).slice(0, 300), ms: ms || 0}).catch(() => {});
@@ -920,7 +921,7 @@ function commit(){
   G.rev = (G.rev || 0) + 1; G.updatedAt = Date.now();
   if (ROOM) { ROOM.g = clone(G); ROOM.status = G.over ? 'over' : 'playing'; }
   sendState();
-  if (G.tid !== lastCommitTid) { lastCommitTid = G.tid; const t = G.tid; setTimeout(() => { if (G && G.tid === t && MODE === 'online') sendState(); }, 450); }   // 차례가 넘어갈 때는 한 번 더 보내요
+  if (G.tid !== lastCommitTid) { lastCommitTid = G.tid; const t = G.tid; setTimeout(() => { if (G && G.tid === t && MODE === 'online') sendState(); }, 450); setTimeout(() => { if (G && G.tid === t && MODE === 'online') sendState(); }, 1800); }   // 차례가 넘어갈 때는 한 번 더 보내요
   return Promise.resolve();
 }
 
@@ -1153,10 +1154,14 @@ function animateWheel(r, need){
     const from = wheelAngle, target = wheelAngle + 360 * (RM ? 1 : MODE === 'online' ? 2 : 4) + delta;
     wheelAngle = target;
     const dur = RM ? 400 : MODE === 'online' ? 1300 : 2600, t0 = performance.now();
+    let done = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(guard); setWheel(target); res(); };
+    const guard = setTimeout(fin, dur + 150);   // 다른 앱·탭에 가 있어도 차례가 멈추지 않도록 시간으로도 끝내요
     (function f(t){
+      if (done) return;
       const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
       setWheel(from + (target - from) * e);
-      if (k < 1) requestAnimationFrame(f); else res();
+      if (k < 1) requestAnimationFrame(f); else fin();
     })(t0);
   });
 }
@@ -1174,7 +1179,7 @@ function setGameTab(t){
   if (t === 'chat' && MODE !== 'online') t = 'log';
   $('#game').dataset.tab = t;
   document.querySelectorAll('#gtabs .gtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t || (b.dataset.tab === 'log' && t === 'players' && window.innerWidth >= 900))));
-  if (t === 'chat') { const l = $('#chatlist'); if (l) l.scrollTop = l.scrollHeight; }
+  if (t === 'chat') { chatStick = true; chatBottom(); }
 }
 function renderPlayers(){
   const mine = meIdx(), dense = G.players.length >= 5 || window.innerWidth < 900;
@@ -1213,7 +1218,7 @@ function renderTurn(){
   $('#hint').textContent = hint;
   $('#spin').disabled = !mine;
   $('#spin').textContent = mine || MODE === 'local' ? '룰렛 돌리기' : (isMyTurn() ? '진행 중' : `${p.name}님 차례`);
-  const stale = MODE === 'online' && !G.over && !isMyTurn() && meIdx() >= 0 && Date.now() - (G.updatedAt || 0) > 90000;
+  const stale = MODE === 'online' && !G.over && !G.dr && !isMyTurn() && meIdx() >= 0 && Date.now() - (G.updatedAt || 0) > 45000;
   $('#skipBtn').hidden = !stale;
   $('#rulesBtn').disabled = acting;
   $('#exitBtn').disabled = acting;
@@ -2092,11 +2097,20 @@ async function finishTurn(){
 }
 async function runTurn(fn){
   acting = true; abortFlag = false; renderLive(null); render();
-  let aborted = false;
+  let aborted = false, crashed = false;
+  const tid0 = G ? G.tid : 0;
   try { await fn(); }
-  catch (e) { if (e !== ABORT) throw e; aborted = true; }
+  catch (e) { if (e !== ABORT) { crashed = true; try { console.error(e); } catch (x) {} } else aborted = true; }
   finally { acting = false; renderLive(null); }
   const wasAborted = abortFlag; abortFlag = false;
+  if (crashed && !aborted && !wasAborted) {   // 예상 못 한 오류가 나도 게임이 멈추지 않고 다음 사람으로 넘어가요
+    try {
+      $('#modal').hidden = true; $('#sheet').onclick = null; pendingReject = null;
+      if (G && !G.over && G.tid === tid0) { log(`${cur().name}님의 차례에 문제가 생겨 다음 사람에게 넘겼어요.`); advanceTurn(); }
+      renderAll(); commit();
+    } catch (x) {}
+    return;
+  }
   if (aborted || wasAborted) { if (abortG) { const g = abortG; abortG = null; applyG(g, true); } else if (MODE === 'online' && ROOM) applyRoom(); return; }
   afterTurn();
 }
@@ -2162,10 +2176,25 @@ async function maybeAutoSkip(){
     await finishTurn();
   });
 }
-async function forceSkip(){
+async function forceSkip(auto){
   if (!G || G.over || G.dr || isMyTurn() || MODE !== 'online') return;
-  log(`${cur().name}님이 자리를 비워 차례를 넘겼어요.`);
+  log(auto === true ? `${cur().name}님의 연결이 끊겨 차례를 넘겼어요.` : `${cur().name}님이 자리를 비워 차례를 넘겼어요.`);
   advanceTurn(); render(); await commit();
+}
+/* 지금 차례인 사람이 방에서 사라지면(앱 종료·연결 끊김) 10초 뒤에 남은 사람 중 한 명이 대신 넘겨요 */
+let absentSince = 0, absentKey = '';
+function watchAbsent(){
+  if (MODE !== 'online' || !rm || !ROOM || !G || G.over || G.dr) { absentSince = 0; return; }
+  const p = cur();
+  if (!p || !p.uid || p.uid === myUid) { absentSince = 0; return; }
+  refreshSeats();
+  if (!SEATS.some(q => q.uid === myUid)) return;
+  if (SEATS.some(q => q.uid === p.uid)) { absentSince = 0; return; }
+  const key = G.gid + ':' + G.tid;
+  if (key !== absentKey || !absentSince) { absentKey = key; absentSince = Date.now(); return; }
+  if (Date.now() - absentSince < 10000) return;
+  const resp = SEATS.filter(q => !q.spec && G.players.some(x => x.uid === q.uid)).sort(byJoin)[0];
+  if (resp && resp.uid === myUid) { absentSince = Date.now(); forceSkip(true); }
 }
 
 /* ---------- 결과 ---------- */
@@ -2298,7 +2327,9 @@ async function enterRoom(code, r, create){
   rm = r; rmCode = code;
   const others = seatsOf(r).filter(q => q.uid !== myUid), hs = hostIn(others), playing = !!(hs && hs.pl);
   const spec = playing || others.filter(q => !q.spec).length >= MAXPLAY;
+  let wasUp = true;
   unsubs = [r.on('st', onSt, () => {}), r.on('ev', onEv, () => {}), r.on('chat', onChat, () => {}), r.onPeers(onPeersChange, () => {}),
+    (typeof r.onConnection === 'function' ? r.onConnection(up => { if (up && !wasUp) { sendSig(); if (G) r.emit('ev', {k: 'hello', u: myUid}).catch(() => {}); } wasUp = !!up; }) : () => {}),
     () => { try { r.leave(); } catch (e) {} if (rm === r) rm = null; }];
   await r.presence({u: myUid, n: getName().slice(0, 8), j: Date.now(), c: create ? 0 : freeColor(others.map(q => q.color)), x: 'm', rd: 0, sp: spec ? 1 : 0, h: create ? 1 : 0, pl: 0});
   r.emit('ev', {k: 'hi'}).catch(e => { if (e && e.code === 'not_permitted') showToast('이 계정은 게임 진행 권한이 없어요. 페이지 주인에게 참여자 이상 권한을 요청해 주세요.', 6000); });
@@ -2371,11 +2402,18 @@ function applyG(g, force){
   if (!G.over) { scheduleWalk(); maybeAutoSkip(); }
 }
 /* ---------- 채팅 ---------- */
-function renderChat(){
+let chatStick = true;   // 맨 아래를 보고 있으면 새 메시지가 올 때 따라 내려가요
+function chatBottom(){
+  const l = document.getElementById('chatlist'); if (!l) return;
+  l.scrollTop = l.scrollHeight;
+  requestAnimationFrame(() => { l.scrollTop = l.scrollHeight; });
+  setTimeout(() => { l.scrollTop = l.scrollHeight; }, 120);
+}
+function renderChat(force){
   const sec = $('#chatsec'), list = $('#chatlist');
   sec.hidden = MODE !== 'online';
   if (MODE !== 'online') return;
-  const stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
+  const stick = force === true || chatStick;
   list.textContent = '';
   CHAT.forEach(c => {
     const li = document.createElement('li'); if (c.me) li.className = 'me';
@@ -2383,7 +2421,7 @@ function renderChat(){
     const t = document.createElement('span'); t.className = 'ct'; t.textContent = c.text;
     li.append(n, t); list.append(li);
   });
-  if (stick) list.scrollTop = list.scrollHeight;
+  if (stick) { chatStick = true; chatBottom(); }
   const on = !!rm;
   $('#chatinput').disabled = !on; $('#chatsend').disabled = !on;
   $('#chatinput').placeholder = on ? '메시지 입력 (Enter 전송)' : '실시간 연결을 기다리는 중…';
@@ -2391,7 +2429,7 @@ function renderChat(){
 function addChat(col, name, text, me){
   CHAT.push({col, name: String(name).slice(0, 12), text: String(text).slice(0, 200), me: !!me});
   if (CHAT.length > 60) CHAT.shift();
-  renderChat();
+  renderChat(!!me);
 }
 function onChat(m){
   if (m.isMe || MODE !== 'online' || !m.data || typeof m.data.t !== 'string') return;
@@ -2892,6 +2930,9 @@ function buildHero(){
 
 /* ---------- 이벤트 연결 ---------- */
 function bind(){
+  { const cl = $('#chatlist');
+    cl.addEventListener('scroll', () => { chatStick = cl.scrollTop + cl.clientHeight >= cl.scrollHeight - 40; }, {passive: true});
+    if (window.ResizeObserver) new ResizeObserver(() => { if (chatStick) cl.scrollTop = cl.scrollHeight; }).observe(cl); }
   $('#chatinput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('#chatform').requestSubmit(); } });
   document.addEventListener('keydown', e => {
     const modal = $('#modal');
@@ -3010,7 +3051,11 @@ function boot(){
   $('#setupRules').innerHTML = '<h2>게임 규칙</h2>' + RULES;
   bind(); renderHomeStatus(); initCaps();
   window.addEventListener('hashchange', tryInvite);
-  setInterval(() => { if (MODE === 'online' && rm && G) rm.emit('ev', {g: G.gid, k: 'sig', t: G.tid, r: G.rev || 0, u: G.updatedAt || 0}).catch(() => {}); }, 3000);
+  setInterval(() => { sendSig(); watchAbsent(); }, 2000);
+  document.addEventListener('visibilitychange', () => {   // 다른 앱에 갔다 돌아오면 바로 최신 상태로 맞춰요
+    if (document.hidden || MODE !== 'online' || !rm || !G) return;
+    sendSig(); rm.emit('ev', {k: 'hello', u: myUid}).catch(() => {});
+  });
   setInterval(() => {
     if (MODE !== 'online' || !rm || !G || document.hidden || Date.now() - lastSent < 4500) return;
     if (G.over ? isHost() : (G.dr ? isHost() : (G.players[G.turn] && G.players[G.turn].uid === myUid))) sendState();
