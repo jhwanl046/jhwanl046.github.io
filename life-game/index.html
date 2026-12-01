@@ -664,7 +664,7 @@ Object.keys(TRACK4).forEach(k => { if (TRACKS[k] && TRACKS[k].length === 3) TRAC
 const jobTitle = p => !p.job ? '' : p.wr > 0 ? '군인' : TRACKS[p.job] ? TRACKS[p.job][p.rank || 0][0] : RANK_PRE[p.rank || 0] + p.job;
 /* ---------- 어둠의 루트 ----------
    대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면 구직 목록에 버튼이 나와요. 다른 플레이어의 돈을 털어서 벌고, 걸리면 벌금·감옥·전과가 남아요.
-   같은 사람을 세 번 털면 무조건 붙잡혀요. kind: rand 무작위 · house 집 가진 사람 · pick 직접 지목(룰렛) · rich 현금 1위 · debt 빚 있는 사람 · fam 가족 있는 사람 · work 직장인 · gamble 사기 도박(룰렛) · all 모두 */
+   같은 사람을 세 번 털면 무조건 붙잡혀요(마약왕은 예외: lim:0 · 대신 up:1 로 일을 벌일 때마다 걸릴 확률이 오르고 붙잡히면 c 로 돌아가요). kind: rand 무작위 · house 집 가진 사람 · pick 직접 지목(룰렛) · rich 현금 1위 · debt 빚 있는 사람 · fam 가족 있는 사람 · work 직장인 · gamble 사기 도박(룰렛) · all 모두 */
 const DARK = [
   {n:'소매치기', e:'👛', base:1500, c:1, kind:'rand', k:1, pct:0.045, min:120, cap:900, req:{}, d:'붐비는 곳에서 한 명의 지갑을 슬쩍해요. 조금씩 훔치지만 잘 안 걸려요.', w:'지하철에서 지갑을 슬쩍했어요.'},
   {n:'빈집털이', e:'🏚️', base:1300, c:1, kind:'house', k:1, pct:0.22, min:230, cap:1800, req:{0:3}, d:'내 집이 있는 사람 한 명의 집을 노려요. 집값이 높을수록 많이 가져와요.', w:'집을 비운 틈에 금고를 열었어요.'},
@@ -677,7 +677,7 @@ const DARK = [
   {n:'타짜', e:'🃏', base:800, c:1, kind:'gamble', k:1, need:5, lose:500, pct:0.13, min:300, cap:5000, req:{1:4,5:3}, d:'한 명과 사기 도박판을 벌여요. 룰렛 5 이하면 크게 따고, 실패하면 500만원을 잃어요.', w:'도박판에서 패를 바꿔치기했어요.'},
   {n:'위조지폐범', e:'💵', base:1300, c:1, kind:'all', k:99, pct:0.022, min:90, cap:600, tot:4500, req:{1:4}, d:'모두에게 위조지폐를 조금씩 섞어 써요. 매번 모두를 털어서 세 번째엔 무조건 걸려요.', w:'가짜 지폐를 거스름돈에 섞어 줬어요.'},
   /* 하이 리스크 · 하이 리턴: 걸릴 확률이 30~50%로 높지만 한 번에 훨씬 크게 벌어요 */
-  {n:'마약왕', e:'💊', base:3600, c:4, kind:'all', k:99, pct:0.08, min:350, cap:3600, tot:10000, req:{1:3}, d:'모두에게 금지된 물건을 비밀 루트로 풀어요. 한 번에 크게 벌지만 경찰이 가장 먼저 쫓아와요. 매번 모두를 털어서 세 번째엔 무조건 걸려요.', w:'비밀 루트로 금지된 물건을 풀어 큰돈을 벌었어요.'},
+  {n:'마약왕', e:'💊', base:3600, c:4, up:1, lim:0, kind:'all', k:99, pct:0.11, min:450, cap:5000, tot:14000, req:{1:3}, d:'모두에게 금지된 물건을 비밀 루트로 풀어요. 한 번에 엄청나게 벌지만 경찰이 가장 먼저 쫓아와요. 매번 모두를 털어요.', w:'비밀 루트로 금지된 물건을 풀어 큰돈을 벌었어요.'},
   {n:'화류계 뒷손', e:'🍸', base:2700, c:3, kind:'rand', k:2, pct:0.17, min:450, cap:4300, req:{3:3,5:2}, d:'유흥가의 뒷배를 맡아요. 무작위 2명이 밤새 쓰고 간 돈에서 자릿세와 뒷돈을 두둑이 챙겨요.', w:'유흥가 자릿세와 뒷돈을 챙겼어요.'},
   {n:'밀수왕', e:'🚢', base:3000, c:4, kind:'pick', k:1, need:5, pct:0.28, min:700, cap:12000, req:{0:3,2:3}, d:'비밀 항로로 들여온 귀한 물건을 한 명에게 비싸게 넘겨요. 룰렛 5 이하가 나와야 거래가 성사돼요.', w:'비밀 항로로 들여온 물건을 비싸게 넘겼어요.'},
   {n:'조직 보스', e:'🕴️', base:3000, c:4, kind:'work', k:3, pct:0.7, min:450, cap:3600, req:{0:4,4:3}, d:'조직을 이끌며 직장인 최대 3명에게 상납금을 받아요. 연봉이 높을수록 많이 걷히지만 눈에 확 띄어요.', w:'조직원들을 시켜 상납금을 걷었어요.'},
@@ -694,10 +694,14 @@ const darkEligible = p => !p.degree && (p.jf || 0) >= 1 && !p.job && !p.retired 
 const NOREC = new Set(['국회의원', '판사', '변호사', '경찰관', '공무원', '부사관', '장교']);   // 전과가 있으면 못 가는 직업
 const crPen = p => Math.min(p.cr || 0, 3);
 const darkCnt = (p, o) => (p.dv && p.dv[o.id]) || 0;
+const darkLim = d => d && d.lim !== undefined ? d.lim : 3;   // 같은 사람을 이만큼 털면 룰렛 없이 무조건 검거 (기본 3번 · 0이면 이 규칙이 없어요: 마약왕)
+const darkHauls = p => (p.dv && p.dv.h) || 0;   // 이번 어둠의 직업으로 일을 벌인 횟수 (붙잡히거나 자수하거나 새로 직업을 고르면 0으로 돌아가요)
+const NTH = n => ({2: '두', 3: '세', 4: '네'})[n] || String(n);   // 세 번째
 const darkFine = p => clamp(Math.round(Math.max(0, p.cash) * 0.12 / 10) * 10, 300, 3500);
 const POLICE_UP = 2;   // 경찰관이 있으면 검거 확률이 20%p 올라요 (룰렛 칸 2개)
 const darkPolice = p => G.players.some(o => o !== p && o.job === '경찰관' && !o.retired && !o.finished);
-const darkChance = (p, d) => clamp(d.c + (darkPolice(p) ? POLICE_UP : 0), 1, 9);
+const darkChance = (p, d) => clamp(d.c + (darkPolice(p) ? POLICE_UP : 0) + (d.up ? darkHauls(p) * d.up : 0), 1, 9);   // up: 일을 벌일 때마다 걸릴 확률이 오르는 칸 수 (마약왕 +10%p, 최대 90%)
+const darkRule = (p, d) => darkLim(d) ? `같은 사람을 ${NTH(darkLim(d))} 번 털면 무조건 붙잡혀요.` : `지금까지 ${darkHauls(p)}번 벌여서 걸릴 확률이 ${darkChance(p, d) * 10}%예요. 일을 벌일 때마다 ${d.up * 10}%p씩 올라가고(최대 90%), 붙잡히면 다시 ${d.c * 10}%에서 시작해요.`
 const ARREST_T = ['도망치던 골목 끝에서 순찰차와 마주쳤어요. 손에는 아직 따끈한 돈뭉치가 들려 있었어요.', 'CCTV에 얼굴이 정면으로 찍혔어요. 경찰서에서 "이 분 맞죠?" 하는 소리가 들렸어요.', '단골 가게 사장님이 신고했어요. 의리라고는 없는 동네예요.', '변장까지 했는데 신발이 그대로였어요. 형사님이 신발부터 알아봤어요.', '수상한 돈의 흐름을 눈치챈 경찰이 잠복하고 있었어요.'];
 const ARREST_3 = ['같은 사람을 세 번이나 털다니, 이쯤 되면 피해자가 먼저 알아봤어요. 현행범으로 체포됐어요.', '세 번째로 같은 사람 앞에 나타나자 피해자가 "또 너냐!"를 외쳤어요. 근처 경찰이 바로 달려왔어요.'];
 const ESCAPE_T = ['경찰이 코앞까지 왔지만 골목 모퉁이에서 가까스로 따돌렸어요.', '모자를 눌러쓰고 인파 속으로 섞여서 무사히 빠져나갔어요.', '순찰차가 지나가는 동안 숨을 참았더니 그냥 지나갔어요.', '증거가 하나도 남지 않았어요. 오늘도 운이 좋았어요.'];
@@ -721,7 +725,7 @@ function darkPlan(p, d){
   let c = darkCands(p, d).map(o => ({o, amt: darkAmt(o, d)})).filter(t => t.amt >= 50);
   if (d.kind === 'pick' || d.kind === 'gamble') return c;
   if (d.kind === 'rich') c = c.slice(0, 1);
-  else if (d.kind !== 'all') { const sh = shuffle(c.slice()).sort((a, b) => darkCnt(p, a.o) - darkCnt(p, b.o)), ok2 = sh.filter(t => darkCnt(p, t.o) < 2); c = (ok2.length ? ok2 : sh).slice(0, d.k); }   // 아직 덜 턴 사람부터 골라요
+  else if (d.kind !== 'all') { const sh = shuffle(c.slice()).sort((a, b) => darkCnt(p, a.o) - darkCnt(p, b.o)), ok2 = sh.filter(t => !darkLim(d) || darkCnt(p, t.o) < darkLim(d) - 1); c = (ok2.length ? ok2 : sh).slice(0, d.k); }   // 아직 덜 턴 사람부터 골라요
   if (d.tot) { let left = d.tot; c = c.map(t => { const a = Math.min(t.amt, left); left -= a; return {o: t.o, amt: a}; }).filter(t => t.amt >= 50); }
   return c;
 }
@@ -743,14 +747,14 @@ async function darkJoin(p){
   let pool = DARK.filter(d => !taken.has(d.n) && darkOk(p, d));
   if (!pool.length) pool = DARK.filter(d => !taken.has(d.n) && !Object.keys(d.req).length);
   if (!pool.length) return false;
-  const buttons = pool.map((d, i) => ({label: d.e + ' ' + d.n, sub: `${d.c >= HR_C ? '고위험 · 고수익 · ' : ''}기본 수입 ${fmt(d.base)} · 걸릴 확률 ${d.c * 10}% · 필요 ${darkReq(d)} · ${d.d}`, value: i, dark: true}));
+  const buttons = pool.map((d, i) => ({label: d.e + ' ' + d.n, sub: `${d.c >= HR_C ? '고위험 · 고수익 · ' : ''}기본 수입 ${fmt(d.base)} · 걸릴 확률 ${d.c * 10}%${d.up ? '에서 시작해 점점 상승' : ''} · 필요 ${darkReq(d)} · ${d.d}`, value: i, dark: true}));
   buttons.push({label: '돌아가기', sub: '정직하게 다시 도전해요', value: -1});
-  const k = await ask({title: `${p.name}님, 어떤 어둠의 직업을 고를까요?`, pend: '어둠의 직업을 고르는', body: `면접은 없어요. 정산일마다 기본 수입에 더해 다른 플레이어의 돈을 털어요. 같은 사람을 세 번 털면 무조건 붙잡혀요. 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`, buttons});
+  const k = await ask({title: `${p.name}님, 어떤 어둠의 직업을 고를까요?`, pend: '어둠의 직업을 고르는', body: `면접은 없어요. 정산일마다 기본 수입에 더해 다른 플레이어의 돈을 털어요. 같은 사람을 세 번 털면 무조건 붙잡혀요(마약왕은 예외). 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`, buttons});
   if (k < 0 || !pool[k]) return false;
   const d = pool[k];
   p.job = d.n; p.salary = d.base; p.rank = 0; p.dv = {}; render();
   log(`${p.name}님은 어둠의 길로 들어섰어요 · ${d.n}`); broadcast(`${p.name}님이 어둠의 길로 들어섰어요 · ${d.e} ${d.n}`, 3000);
-  await ok(`${d.e} ${d.n}이(가) 되었어요`, `${d.d} 정산일마다 기본 수입 ${fmt(d.base)}을 받고, 일을 벌일지 쉴지 고를 수 있어요. 걸릴 확률은 ${d.c * 10}%이고, 같은 사람을 세 번 털면 무조건 붙잡혀요. 언제든 자수하고 정직하게 돌아갈 수 있어요.`, [fxm('직업 ' + d.n, 1), fxm('기본 수입 ' + fmt(d.base), 1)]);
+  await ok(`${d.e} ${d.n}이(가) 되었어요`, `${d.d} 정산일마다 기본 수입 ${fmt(d.base)}을 받고, 일을 벌일지 쉴지 고를 수 있어요. ${darkLim(d) ? `걸릴 확률은 ${d.c * 10}%이고, 같은 사람을 ${NTH(darkLim(d))} 번 털면 무조건 붙잡혀요.` : `걸릴 확률은 ${d.c * 10}%에서 시작해요. 일을 벌일 때마다 ${d.up * 10}%p씩 올라가고(최대 90%), 붙잡히면 다시 ${d.c * 10}%에서 시작해요.`} 언제든 자수하고 정직하게 돌아갈 수 있어요.`, [fxm('직업 ' + d.n, 1), fxm('기본 수입 ' + fmt(d.base), 1)]);
   return true;
 }
 async function darkArrest(p, d, third){
@@ -773,14 +777,14 @@ async function darkWork(p){
   const pickKind = d.kind === 'pick' || d.kind === 'gamble', chance = darkChance(p, d), cop = darkPolice(p) ? ` (경찰관 순찰 중 +${POLICE_UP * 10}%)` : '';
   for (;;) {
     const plan = darkPlan(p, d);
-    const warn = t => darkCnt(p, t.o) >= 2 ? ' · ⚠️ 세 번째라 무조건 붙잡혀요' : darkCnt(p, t.o) ? ` · ${darkCnt(p, t.o)}번 털었어요` : '';
+    const warn = t => darkLim(d) && darkCnt(p, t.o) >= darkLim(d) - 1 ? ` · ⚠️ ${NTH(darkLim(d))} 번째라 무조건 붙잡혀요` : darkCnt(p, t.o) ? ` · ${darkCnt(p, t.o)}번 털었어요` : '';
     const buttons = [];
     if (plan.length) buttons.push(pickKind ? {label: d.e + ' 한 명을 노린다', sub: `${d.need ? '룰렛 ' + d.need + ' 이하면 성공 · ' : ''}걸릴 확률 ${chance * 10}%${cop} · 노릴 수 있는 사람 ${plan.length}명`, value: 'go', primary: true, dark: true}
-      : {label: d.e + ' 일을 벌인다', sub: plan.map(t => `${t.o.name}님 약 ${fmt(t.amt)}${warn(t)}`).join(' / ') + ` · 걸릴 확률 ${chance * 10}%${cop}`, value: 'go', primary: true, dark: true});
+      : {label: d.e + ' 일을 벌인다', sub: plan.map(t => `${t.o.name}님 약 ${fmt(t.amt)}${warn(t)}`).join(' / ') + ` · 걸릴 확률 ${chance * 10}%${cop}${d.up && darkHauls(p) ? ` (${darkHauls(p)}번 벌여서 올랐어요)` : ''}`, value: 'go', primary: true, dark: true});
     buttons.push({label: '이번엔 몸을 사린다', sub: '아무것도 하지 않고 기본 수입만 받아요', value: 'rest', primary: !plan.length});
     buttons.push({label: '자수하고 새 출발', sub: `벌금 ${fmt(Math.max(150, Math.round(darkFine(p) / 2 / 10) * 10))} · 직업을 내려놓고 정직하게 · 전과는 늘지 않아요`, value: 'surr'});
     const v = await ask({title: `${d.e} ${p.name}님, 오늘의 일감`, pend: '어둠의 일을 고민하는',
-      body: plan.length ? `${d.d} 같은 사람을 세 번 털면 무조건 붙잡혀요.` : `${d.d} 그런데 지금은 털 만한 사람이 없어요. (조건에 맞고 돈이 200만원 이상인 사람)`, buttons});
+      body: plan.length ? `${d.d} ${darkRule(p, d)}` : `${d.d} 그런데 지금은 털 만한 사람이 없어요. (조건에 맞고 돈이 200만원 이상인 사람)`, buttons});
     if (v === 'rest') { log(`${p.name}님은 이번엔 몸을 사렸어요.`); return; }
     if (v === 'surr') { await darkSurrender(p); return; }
     let targets = plan;
@@ -803,11 +807,12 @@ async function darkWork(p){
     let got = 0; const lines = [];
     targets.forEach(t => { const a = darkTake(p, t.o, t.amt); t.got = a; got += a; lines.push(`${t.o.name}님 -${fmt(a)}`); });
     render();
-    const third = targets.some(t => darkCnt(p, t.o) >= 3);
+    const third = !!darkLim(d) && targets.some(t => darkCnt(p, t.o) >= darkLim(d));
+    if (d.up) p.dv = Object.assign({}, p.dv, {h: darkHauls(p) + 1});   // 이번 일감으로 다음 번 걸릴 확률이 한 칸 올라요
     log(`${p.name}님(${d.n})이 ${targets.map(t => t.o.name + '님').join(', ')}에게서 ${fmt(got)}을 털었어요.`);
     broadcast(`${d.e} ${p.name}님(${d.n})이 ${targets.map(t => t.o.name + '님').join(', ')}의 돈 ${fmt(got)}을 털었어요`, 3000);
     const safe = 10 - chance;
-    await ok(`${d.e} ${d.n}의 수확`, `${d.w} ${lines.join(' · ')}.${third ? ' 그런데 같은 사람을 세 번째 털었어요. 이번엔 피할 수 없어요!' : ` 경찰이 눈치챘어요! 룰렛 ${safe} 이하가 나오면 무사히 도망쳐요.`}`,
+    await ok(`${d.e} ${d.n}의 수확`, `${d.w} ${lines.join(' · ')}.${third ? ` 그런데 같은 사람을 ${NTH(darkLim(d))} 번째 털었어요. 이번엔 피할 수 없어요!` : ` 경찰이 눈치챘어요! 룰렛 ${safe} 이하가 나오면 무사히 도망쳐요.`}`,
       [fxm('+' + fmt(got), 1), ...targets.map(t => fxm(t.o.name + ' -' + fmt(t.got), -1))]);
     if (third) { await darkArrest(p, d, true); return; }
     const r2 = await rollDie(p, '검거 룰렛', safe);
@@ -4469,7 +4474,7 @@ const RULES = '<div class="rules">' +
   '<li><b>직업 시너지</b>: 취업한 사람이 사건 칸에 멈췄을 때 다른 플레이어 중에 짝이 되는 직업이 있으면 25% 확률로 두 사람이 함께 돈을 버는 특별 이벤트가 나와요. 예를 들면 어부와 밀수왕이 비밀 항로로 거래하거나, 가수와 작곡가가 히트곡을 내거나, 스트리머와 가수가 합동 방송을 해요. 어둠의 직업과 일반 직업이 엮이는 수상한 조합도 많아요. 경찰관이 소매치기에게서 정보를 사거나, 변호사가 조직 보스의 법률 방패가 되거나, 파일럿이 밀수왕의 화물을 나르는 식이에요. 두 사람 모두 자기 연봉에 비례해서 돈을 받고, 손해 보는 사람은 없어요.</li>' +
   '<li><b>전쟁</b>: 취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 ' + WAR_STR + ' 이상인 직장인은 ' + WAR_TURNS + '턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요. 군인으로 있는 동안은 승진, 직업 시너지, 정치 활동, 불법 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 은퇴가 가까운 사람은 징집되지 않아요. 전쟁은 한 게임에 최대 ' + WAR_WARS + '번까지만 일어나고, 한 사람이 징집되는 것도 최대 ' + WAR_MAX + '번이에요.</li>' +
   '<li><b>쿠데타</b>: 장교가 있고 다른 플레이어 중에 대통령이 있으면, 장교가 사건 칸에 멈췄을 때 가끔(' + Math.round(COUP_P * 100) + '%) 쿠데타를 일으킬 기회가 나와요. 룰렛에서 소위 3 · 소령 4 · 대령 5 이하가 나오면 성공해서 장교가 대통령이 되고, 원래 대통령은 쫓겨나 새 직업을 골라요. 실패하면 군에서 쫓겨나 직업을 새로 구해야 해요. 전쟁 중인 군인은 쿠데타를 일으킬 수 없어요.</li>' +
-  '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
+  '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 단 <b>마약왕은 예외</b>라서, 대신 걸릴 확률이 40%에서 시작해 일을 벌일 때마다 10%p씩 올라가요(최대 90%). 붙잡히면 다시 40%에서 시작해요. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 15턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
   '<li>취업·결혼·집 대출은 룰렛을 한 번 더 돌려 <b>기준 숫자 이하</b>면 성공이에요.</li>' +
