@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}</style><script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script></head><body><title>인생게임</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}</style></head><body><title>인생게임</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -505,6 +505,7 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
         <button class="btn primary" id="copyLink" type="button">초대 링크 복사</button>
         <button class="btn" id="copyCode" type="button">코드 복사</button>
       </div>
+      <p class="hint" id="inviteHint" hidden>이 방은 claude.ai 안에서 열렸어요. 초대 링크는 페이지 주인이 공유해 준 사람만 열 수 있어요. 아무 친구나 부르려면 https://jhwanl046.github.io/life-game/ 에서 방을 만들어 주세요.</p>
       <ul class="seats" id="seats"></ul>
       <p class="hint" id="lobbyHint"></p>
       <div class="actions" style="margin-top:14px">
@@ -3515,9 +3516,11 @@ const seatsOf = r => { const m = new Map(); r.peers().forEach(pr => { const q = 
 const byJoin = (a, b) => (a.joinedAt - b.joinedAt) || (a.uid < b.uid ? -1 : 1);
 const hostIn = list => list.filter(q => q.h).sort(byJoin)[0] || null;
 const pickHost = () => hostIn(SEATS);
+const netErr = e => (e && e.code === 'upstream_error') ? '실시간 서버에 연결하지 못했어요. 인터넷 연결을 확인하거나, Wi-Fi와 데이터를 바꿔서 다시 시도해 주세요.' : '';
 async function createRoom(){
   if (!roomNs) return;
   $('#createBtn').disabled = true;
+  homeNote('방을 만드는 중이에요…');
   try {
     for (let i = 0; i < 6; i++) {
       const code = makeCode();
@@ -3527,7 +3530,7 @@ async function createRoom(){
       await enterRoom(code, r, true); return;
     }
     homeNote('방 코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
-  } catch (e) { homeNote('방을 만들지 못했어요. (' + ((e && e.code) || '오류') + ')'); }
+  } catch (e) { homeNote(netErr(e) || ('방을 만들지 못했어요. (' + ((e && e.code) || '오류') + ')')); }
   finally { $('#createBtn').disabled = !roomNs; }
 }
 async function joinRoom(raw){
@@ -3536,14 +3539,20 @@ async function joinRoom(raw){
   if (code.length !== 4) { homeNote('방 코드는 4글자예요.'); return; }
   $('#joinBtn').disabled = true;
   try {
-    const r = await roomNs.join('lg-' + code.toLowerCase());
-    let host = null;
-    for (let t = 0; t < 26 && !host; t++) { host = hostIn(seatsOf(r)); if (!host) await wait(150); }
-    if (!host) { try { r.leave(); } catch (e) {} homeNote('그 코드의 방을 찾을 수 없어요.'); lsSet('lg-room', null); renderResume(); return; }
+    let r, host = null;
+    homeNote('방 ' + code + '을(를) 찾는 중이에요…');
+    if (typeof roomNs.find === 'function') {   // 공개 중계를 쓸 땐 모든 서버를 동시에 살펴요
+      r = await roomNs.find('lg-' + code.toLowerCase(), {ready: q => !!hostIn(seatsOf(q)), timeout: 16000});
+      host = r ? hostIn(seatsOf(r)) : null;
+    } else {
+      r = await roomNs.join('lg-' + code.toLowerCase());
+      for (let t = 0; t < 40 && !host; t++) { host = hostIn(seatsOf(r)); if (!host) await wait(150); }
+    }
+    if (!host) { try { r && r.leave(); } catch (e) {} homeNote('그 코드의 방을 찾을 수 없어요. 방장이 방을 열어 둔 채로 화면을 켜 두었는지 확인해 주세요.'); lsSet('lg-room', null); renderResume(); return; }
     const list = seatsOf(r);
     if (!list.some(q => q.uid === myUid) && list.length >= MAXSEAT) { try { r.leave(); } catch (e) {} homeNote('방이 가득 찼어요. (최대 15명)'); return; }
     await enterRoom(code, r, false);
-  } catch (e) { homeNote('방에 들어가지 못했어요. (' + ((e && e.code) || '오류') + (e && e.message ? ': ' + String(e.message).slice(0, 120) : '') + ')'); }
+  } catch (e) { homeNote(netErr(e) || ('방에 들어가지 못했어요. (' + ((e && e.code) || '오류') + (e && e.message ? ': ' + String(e.message).slice(0, 120) : '') + ')')); }
   finally { $('#joinBtn').disabled = !roomNs; }
 }
 async function enterRoom(code, r, create){
@@ -3871,6 +3880,7 @@ function buildSeat(s){
 }
 function renderLobby(){
   $('#bigCode').textContent = CODE;
+  $('#inviteHint').hidden = !!window.__mqttMode;
   const list = $('#seats'), srt = sortedSeats(), seats = srt.filter(x => !x.spec).slice(0, MAXPLAY), specs = srt.filter(x => !seats.includes(x)), all0 = seats.concat(specs), cols = resolveColors(seats);
   Object.keys(seatEls).forEach(k => { if (!all0.some(s => s.uid === k)) { seatEls[k].remove(); delete seatEls[k]; } });
   all0.forEach((s, i) => {
@@ -3994,25 +4004,50 @@ function makeMqttClaude(){
   const NS = 'lifegame-kr-v1', BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
   const rid = () => Math.random().toString(36).slice(2, 10);
   const err = (code, message) => Object.assign(new Error(message || code), {code, message: message || code});
-  async function openClient(base, peerId){
-    if (typeof window.mqtt === 'undefined') throw err('upstream_error', '실시간 중계 라이브러리를 불러오지 못했어요');
+  /* 연결 라이브러리는 한 곳이 막혀 있어도 되도록 여러 주소를 차례로 시도해요 */
+  const MQTT_SRC = ['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js', 'https://fastly.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js', 'https://gcore.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'];
+  let mqttP = null;
+  function ensureMqtt(){
+    if (window.mqtt) return Promise.resolve(true);
+    if (mqttP) return mqttP;
+    mqttP = (async () => {
+      for (const src of MQTT_SRC) {
+        if (window.mqtt) break;
+        await new Promise(res => {
+          const el = document.createElement('script'); let done = false, t = 0;
+          const fin = () => { if (done) return; done = true; clearTimeout(t); res(); };
+          t = setTimeout(() => { try { el.remove(); } catch (e) {} fin(); }, 8000);
+          el.async = true; el.onload = fin; el.onerror = () => { try { el.remove(); } catch (e) {} fin(); };
+          el.src = src; document.head.appendChild(el);
+        });
+      }
+      const ok = !!window.mqtt; if (!ok) mqttP = null;   // 못 받았으면 다음에 다시 시도
+      return ok;
+    })();
+    return mqttP;
+  }
+  async function openClient(base, peerId, only){
+    if (!(await ensureMqtt())) throw err('upstream_error', '실시간 중계 라이브러리를 불러오지 못했어요');
     let last = null;
-    for (const url of BROKERS) {
+    for (let i = 0; i < BROKERS.length; i++) {
+      if (only != null && i !== only) continue;
+      const url = BROKERS[i];
       try {
-        return await new Promise((res, rej) => {
-          const c = window.mqtt.connect(url, {clientId: 'lg' + peerId + rid().slice(0, 3), clean: true, reconnectPeriod: 2000, connectTimeout: 6000, keepalive: 30,
+        const c = await new Promise((res, rej) => {
+          const c = window.mqtt.connect(url, {clientId: 'lg' + peerId + rid().slice(0, 3), clean: true, reconnectPeriod: 2000, connectTimeout: 9000, keepalive: 60,
             will: {topic: `${base}/p/${peerId}`, payload: '', retain: true, qos: 0}});
-          const t = setTimeout(() => { try { c.end(true); } catch (e) {} rej(err('upstream_error', url + ' 연결 시간 초과')); }, 7000);
+          const t = setTimeout(() => { try { c.end(true); } catch (e) {} rej(err('upstream_error', url + ' 연결 시간 초과')); }, 10000);
           c.once('connect', () => { clearTimeout(t); res(c); });
           c.on('error', e => { if (!c.connected) { clearTimeout(t); try { c.end(true); } catch (x) {} rej(err('upstream_error', String(e && e.message || e))); } });
         });
+        c.__bi = i; return c;
       } catch (e) { last = e; }
     }
     throw last || err('upstream_error');
   }
-  async function join(name){
+  async function join(name, opts){
     const base = NS + '/' + name, peerId = 'p' + rid();
-    const cli = await openClient(base, peerId);
+    const cli = await openClient(base, peerId, opts && opts.only);
     const evH = {}, peerH = [], connH = [], peers = new Map();
     let pres = {}, snap = [], prevSnap = [], timer = 0, pubT = 0, left = false;
     const mk = (id, pr, at) => Object.freeze({peer: id, by: null, isMe: id === peerId, sameTab: id === peerId, kind: 'viewer', guest: false, presence: Object.freeze(pr), updatedAt: at});
@@ -4047,9 +4082,11 @@ function makeMqttClaude(){
     });
     cli.on('connect', () => { connH.slice().forEach(f => f(true)); if (Object.keys(pres).length) publishPres(); });
     cli.on('close', () => connH.slice().forEach(f => f(false)));
+    const onVis = () => { if (left || document.visibilityState !== 'visible') return; try { if (!cli.connected) { if (typeof cli.reconnect === 'function') cli.reconnect(); } else if (Object.keys(pres).length) publishPres(); } catch (e) {} };
+    document.addEventListener('visibilitychange', onVis);
     await new Promise((res, rej) => cli.subscribe([`${base}/e/#`, `${base}/p/+`], {qos: 0}, e => e ? rej(err('upstream_error', String(e.message || e))) : res()));
     return {
-      name, connected: () => !!cli.connected,
+      name, broker: cli.__bi, connected: () => !!cli.connected,
       emit: async (topic, data) => { if (left || !cli.connected) return; cli.publish(`${base}/e/${topic}`, JSON.stringify({p: peerId, d: data === undefined ? null : data}), {qos: 0}); },
       on: (topic, h) => { (evH[topic] = evH[topic] || []).push(h); return () => { evH[topic] = (evH[topic] || []).filter(x => x !== h); }; },
       presence: async patch => {
@@ -4060,13 +4097,31 @@ function makeMqttClaude(){
       peers: () => snap,
       onPeers: h => { peerH.push(h); setTimeout(() => { if (snap.length) h({peers: snap, joined: snap, left: [], updated: []}); }, 0); return () => { const i = peerH.indexOf(h); if (i >= 0) peerH.splice(i, 1); }; },
       onConnection: h => { connH.push(h); setTimeout(() => h(!!cli.connected), 0); return () => { const i = connH.indexOf(h); if (i >= 0) connH.splice(i, 1); }; },
-      leave: async () => { if (left) return; left = true; clearTimeout(pubT); try { cli.publish(`${base}/p/${peerId}`, '', {retain: true, qos: 0}); } catch (e) {} setTimeout(() => { try { cli.end(); } catch (e) {} }, 150); }
+      leave: async () => { if (left) return; left = true; clearTimeout(pubT); document.removeEventListener('visibilitychange', onVis); try { cli.publish(`${base}/p/${peerId}`, '', {retain: true, qos: 0}); } catch (e) {} setTimeout(() => { try { cli.end(); } catch (e) {} }, 150); }
     };
   }
-  return {use: async k => (k === 'room' ? {join} : null)};
+  /* 방장은 먼저 연결되는 서버에 방을 만들어요. 참가자는 모든 서버를 동시에 살펴서 방장이 있는 서버로 들어가요. */
+  async function find(name, o){
+    const ready = (o && o.ready) || (() => true), limit = (o && o.timeout) || 16000, t0 = Date.now();
+    const rooms = new Array(BROKERS.length).fill(null), failed = new Array(BROKERS.length).fill(false);
+    let closed = false, lastErr = null;
+    BROKERS.forEach((u, i) => { join(name, {only: i}).then(r => { if (closed) { try { r.leave(); } catch (e) {} } else rooms[i] = r; }, e => { failed[i] = true; lastErr = e; }); });
+    let win = -1;
+    while (Date.now() - t0 < limit) {
+      for (let i = 0; i < rooms.length; i++) { if (rooms[i] && ready(rooms[i])) { win = i; break; } }
+      if (win >= 0 || failed.every(Boolean)) break;
+      await new Promise(r => setTimeout(r, 120));
+    }
+    closed = true;
+    rooms.forEach((r, i) => { if (r && i !== win) { try { r.leave(); } catch (e) {} } });
+    if (win >= 0) return rooms[win];
+    if (failed.every(Boolean)) throw lastErr || err('upstream_error');
+    return null;
+  }
+  return {use: async k => (k === 'room' ? {join, find} : null), __preload: () => { ensureMqtt(); }};
 }
 async function initCaps(){
-  if (!(window.claude && window.claude.use)) { window.claude = makeMqttClaude(); window.__mqttMode = true; }   // claude.ai 밖이면 공개 중계 사용
+  if (!(window.claude && window.claude.use)) { window.claude = makeMqttClaude(); window.__mqttMode = true; try { window.claude.__preload && window.claude.__preload(); } catch (e) {} }   // claude.ai 밖이면 공개 중계 사용
   try { if (window.claude && window.claude.use) userNs = await window.claude.use('user'); } catch (e) { userNs = null; }
   try { if (window.claude && window.claude.use) roomNs = await window.claude.use('room'); } catch (e) { roomNs = null; }
   if (userNs) {
