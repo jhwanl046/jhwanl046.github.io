@@ -1171,9 +1171,9 @@ function lookSvg(sex, ci, hr, ac, sz, ot){
   return `<svg viewBox="-62 -80 124 132" width="${sz || 44}" height="${Math.round((sz || 44) * 132 / 124)}" aria-hidden="true">${tokenArt(sex, `var(--p${ci})`, hr, ac, f, ot)}</svg>`;
 }
 const lookOpts = (names, sel) => names.map((n, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`).join('');
-const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp','jf','cr','dv','hs','wr','ws','wn'];
+const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp','jf','cr','dv','hs','wr','ws','wn','wc','dp'];
 const PALWAYS = new Set(['id','name','color','pos','cash','pr','sex']);
-const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false, jf: 0, cr: 0, dv: {}, hs: 0, wr: 0, ws: 0, wn: 0});
+const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false, jf: 0, cr: 0, dv: {}, hs: 0, wr: 0, ws: 0, wn: 0, wc: 0, dp: 0});
 function packG(g){
   const o = Object.assign({}, g, {pk: 1});
   const df = pdef();
@@ -1526,7 +1526,8 @@ function renderPlayers(){
     if (p.love && p.pt) tags.push(`<span class="tag">연애 중 · ${ptName(p.pt)}</span>`);
     if (p.spouse) tags.push(`<span class="tag">결혼${p.pt ? ' · ' + ptName(p.pt) + '(' + ptInfo(p.pt).job + ')' : ''}</span>`);
     if (p.kids) { const ad = (p.kl || []).filter(k => k[1] >= 0).length; tags.push(`<span class="tag">자녀 ${p.kids}명${ad ? ' (성인 ' + ad + ')' : ''}</span>`); }
-    if (p.job === '국회의원' && (p.rank || 0) >= 2 && !p.retired) tags.push(`<span class="tag">대통령 임기 ${Math.max(0, p.pn || 0)}/${PRES_TURNS}턴</span>`);
+    if (p.dp && !p.retired) tags.push('<span class="tag">쿠데타로 쫓겨남</span>');
+    else if (p.job === '국회의원' && (p.rank || 0) >= 2 && !p.retired) tags.push(`<span class="tag">대통령 임기 ${Math.max(0, p.pn || 0)}/${PRES_TURNS}턴</span>`);
     if (p.fp) tags.push('<span class="tag">전직 대통령</span>');
     if (p.wr > 0) tags.push(`<span class="tag">⚔️ 군 복무 ${Math.min(p.wr, WAR_TURNS)}턴 남음 · 원래 ${esc(p.job)}</span>`);
     if (isDark(p) && !(p.wr > 0)) tags.push('<span class="tag">🕶️ 어둠의 직업</span>');
@@ -1772,8 +1773,10 @@ function lawHint(p, law){
   const n = G.players.filter(o => o !== p && !o.finished && lawRes(law.rule, o).length).length;
   return `${law.d} · 나: ${mine.length ? mine.join(', ') : '해당 없음'} · 다른 사람 ${n}명 영향`;
 }
+const isPres = o => !!o && o.job === '국회의원' && (o.rank || 0) >= 2 && !o.retired && !o.finished && !o.dp;   // 쿠데타로 쫓겨나는 중인 사람은 대통령이 아니에요
 async function politicsEvent(p){
-  if (p.job !== '국회의원' || p.retired || p.wr > 0) return;
+  if (p.dp && !p.retired && !(p.wr > 0)) { await presRetire(p, true); return; }   // 쿠데타로 쫓겨난 대통령은 새 직업을 골라요
+  if (p.job !== '국회의원' || p.retired || p.wr > 0 || p.dp) return;
   const rk = p.rank || 0;
   if (Math.random() > (rk >= 2 ? 0.6 : 0.3 + rk * 0.1)) return;   // 국회의원 30% · 당 대표 40% · 대통령 60% (임기 15턴 동안 평균 9번)
   const who = jobTitle(p), opts = shuffle(LAWS.slice()).slice(0, 4);   // 법률 30개 중 서로 다른 4개가 안건으로 올라와요
@@ -1791,25 +1794,25 @@ async function politicsEvent(p){
 const r1Sal = j => TRACKS[j[0]] ? TRACKS[j[0]][1][1] : Math.round(j[1] * 1.3 / 10) * 10;
 const r1Name = j => TRACKS[j[0]] ? TRACKS[j[0]][1][0] : '수석 ' + j[0];
 async function presTick(p){
-  if (!p || p.job !== '국회의원' || (p.rank || 0) < 2 || p.retired || p.wr > 0) return;
+  if (!p || p.job !== '국회의원' || (p.rank || 0) < 2 || p.retired || p.wr > 0 || p.dp) return;
   p.pn = (p.pn || 0) + 1;
   if (p.pn >= PRES_TURNS) await presRetire(p);
 }
-async function presRetire(p){
+async function presRetire(p, dep){   // dep: 쿠데타로 쫓겨난 경우
   const taken = new Set(G.players.filter(o => o !== p && o.job).map(o => o.job));
   let pool = JOBS.filter(j => !j[2] && !taken.has(j[0]));   // 대학 학위가 필요 없는 직업, 다른 사람이 가진 직업은 빼요
   const elig = pool.filter(j => jobOk(p, j));
   pool = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => r1Sal(b) - r1Sal(a));
   if (!pool.length) pool = [PART_JOB];
-  broadcast(`${p.name}님의 대통령 임기가 끝났어요`, 2600); log(`${p.name}님의 대통령 임기(${PRES_TURNS}턴)가 끝났어요.`);
-  const k = await ask({title: `${p.name}님, 대통령 임기가 끝났어요`, pend: '새 직업을 고르는',
-    body: `${PRES_TURNS}턴의 임기를 마치고 물러났어요. 대학 없이 갈 수 있는 직업 중 하나를 골라요. 승진을 한 번 한 직급으로 시작하고, 은퇴할 때까지 이 직업을 유지해요. 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`,
+  broadcast(dep ? `${p.name}님이 쿠데타로 대통령 자리에서 쫓겨났어요` : `${p.name}님의 대통령 임기가 끝났어요`, 2600); log(dep ? `${p.name}님이 쿠데타로 대통령 자리에서 쫓겨났어요.` : `${p.name}님의 대통령 임기(${PRES_TURNS}턴)가 끝났어요.`);
+  const k = await ask({title: dep ? `${p.name}님, 쿠데타로 쫓겨났어요` : `${p.name}님, 대통령 임기가 끝났어요`, pend: '새 직업을 고르는',
+    body: `${dep ? '군이 관저를 에워싸 대통령 자리에서 쫓겨났어요. 다행히 무사히 빠져나왔어요.' : PRES_TURNS + '턴의 임기를 마치고 물러났어요.'} 대학 없이 갈 수 있는 직업 중 하나를 골라요. 승진을 한 번 한 직급으로 시작하고, 은퇴할 때까지 이 직업을 유지해요. 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`,
     buttons: pool.map((j, i) => ({label: r1Name(j), sub: `${j[0]} · 연봉 ${fmt(r1Sal(j))} · 필요 ${reqText(j)}`, value: i, primary: i === 0}))});
   const j = pool[k] || pool[0];
-  p.job = j[0]; p.rank = 1; p.salary = r1Sal(j); p.pn = 0; p.fp = true; render();
+  p.job = j[0]; p.rank = 1; p.salary = r1Sal(j); p.pn = 0; p.fp = true; p.dp = 0; render();
   const title = jobTitle(p);
-  log(`${p.name}님은 대통령 임기를 마치고 ${title}이(가) 되었어요.`); broadcast(`${p.name}님이 전직 대통령으로서 ${title}이(가) 되었어요 · 연봉 ${fmt(p.salary)}`, 3200);
-  await ok(`${title}이(가) 되었어요!`, `대통령 임기를 마치고 ${j[0]}의 길을 걷기로 했어요. 은퇴할 때까지 이 직업을 유지해요.`, [{t: '직업 ' + title, k: ''}, {t: '연봉 ' + fmt(p.salary), k: ''}]);
+  log(dep ? `${p.name}님은 쿠데타로 쫓겨난 뒤 ${title}이(가) 되었어요.` : `${p.name}님은 대통령 임기를 마치고 ${title}이(가) 되었어요.`); broadcast(`${p.name}님이 전직 대통령으로서 ${title}이(가) 되었어요 · 연봉 ${fmt(p.salary)}`, 3200);
+  await ok(`${title}이(가) 되었어요!`, `${dep ? '쿠데타로 물러난 뒤' : '대통령 임기를 마치고'} ${j[0]}의 길을 걷기로 했어요. 은퇴할 때까지 이 직업을 유지해요.`, [{t: '직업 ' + title, k: ''}, {t: '연봉 ' + fmt(p.salary), k: ''}]);
 }
 /* 갈림길 사건: 이야기 속에서 선택지를 고르면 결과가 달라져요. 결과가 여럿이면 운에 따라 하나가 나와요.
    s: '체1 센-1' (체력·센스·지능·외모·성격·유머), m: 만원, p: 능력치 무작위 상승 횟수, g: 학업, skip: 쉬는 턴, raise: 연봉 비율 */
@@ -2363,20 +2366,22 @@ async function synergyTile(p){
 }
 /* ---------- 전쟁 ----------
    취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 WAR_STR 이상인 직장인은 WAR_TURNS턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요.
-   복무하는 동안은 승진·시너지·정치 활동·어둠의 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 한 사람이 징집되는 건 한 번뿐이에요.
+   복무하는 동안은 승진·시너지·정치 활동·어둠의 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요.
+   전쟁은 한 게임에 최대 WAR_WARS번(wc: 지금까지 난 전쟁 수 · 모든 플레이어가 같은 값을 가져요), 한 사람이 징집되는 것도 최대 WAR_MAX번이에요.
    wr: 남은 복무 턴 · ws: 원래 연봉 · wn: 징집된 횟수 */
-const WAR_TURNS = 8, WAR_STR = 10, WAR_P = 0.02, WAR_MAX = 1, WAR_LATE = 40;   // WAR_LATE: 은퇴 칸 40칸 앞부터는 징집하지 않아요 (복무를 마치기 전에 은퇴해 버리지 않게)
+const WAR_TURNS = 8, WAR_STR = 10, WAR_P = 0.02, WAR_MAX = 2, WAR_LATE = 40, WAR_WARS = 2;   // WAR_LATE: 은퇴 칸 40칸 앞부터는 징집하지 않아요 (복무를 마치기 전에 은퇴해 버리지 않게)
 const warOk = o => !!o && o.sex === 'm' && !!o.job && !(o.wr > 0) && (o.wn || 0) < WAR_MAX && !o.retired && !o.finished && o.pos >= JOB_STOP && o.pos < RETIRE - WAR_LATE && (o.pr[0] || 0) >= WAR_STR;
+const warCount = () => G.players.reduce((m, o) => Math.max(m, o.wc || 0), 0);
 function warOn(o, mine){ if (!warOk(o)) return false; o.ws = o.salary; o.salary = o.salary * 2; o.wr = WAR_TURNS + (mine ? 1 : 0); o.wn = (o.wn || 0) + 1; return true; }   // mine: 전쟁이 난 바로 그 턴은 복무 턴에 세지 않아요
 function warEnd(o){ if (!o || !(o.wr > 0 || o.ws > 0)) return false; o.salary = o.ws > 0 ? o.ws : Math.round(o.salary / 2); o.ws = 0; o.wr = 0; return true; }
 const WAR_STORY = ['국경에서 갑자기 포성이 울렸어요. 나라에 비상이 걸리고 징집령이 내려졌어요.', '전쟁이 터졌어요! 뉴스 속보가 멈추지 않고, 거리마다 소집 통지서가 날아들었어요.', '갑작스러운 침공 소식에 온 나라가 술렁였어요. 징집령이 떨어졌어요.'];
 async function warEvent(p){
-  if (!G.players.some(warOk)) return false;
-  const me = G.rd ? myP() : null, res = [];
-  if (G.rd) rdAll('W', 'w');   // 동시 진행: 다른 사람에게는 방장이 라운드가 끝날 때 적용해요
+  if (warCount() >= WAR_WARS || !G.players.some(warOk)) return false;   // 전쟁은 한 게임에 최대 2번
+  const n = warCount() + 1, me = G.rd ? myP() : null, res = [];
+  if (G.rd) rdAll('W', 'w' + n);   // 동시 진행: 다른 사람에게는 방장이 라운드가 끝날 때 적용해요
   G.players.forEach(o0 => {
     const o = (G.rd && o0 !== me) ? clone(o0) : o0;   // 다른 사람은 복사본으로 결과 문구만 계산해요
-    const before = o.salary;
+    const before = o.salary; o.wc = n;   // 징집 대상이 아니어도 전쟁이 났다는 기록은 모두에게 남겨요
     if (warOn(o, o0 === p)) res.push({name: o.name, from: before, to: o.salary, job: o.job});
   });
   render();
@@ -2384,7 +2389,7 @@ async function warEvent(p){
   log(`전쟁이 일어났어요 · ${names}이(가) ${WAR_TURNS}턴 동안 군인이 돼요`);
   broadcast(`⚔️ 전쟁이 일어났어요! ${names}이(가) ${WAR_TURNS}턴 동안 군인으로 징집돼요 · 월급 2배`, 4200);
   const out = res.some(r => r.name === p.name) ? '' : ` ${p.name}님은 징집 대상이 아니라 후방에서 소식을 들었어요.`;
-  await ok('⚔️ 전쟁이 일어났어요!', `${pickOne(WAR_STORY)} 남성이면서 체력이 ${WAR_STR} 이상인 직장인은 ${WAR_TURNS}턴 동안 강제로 군인이 되고 월급이 2배가 돼요. 복무하는 동안 승진·시너지·정치·불법 일은 쉬어요.${out}`,
+  await ok('⚔️ 전쟁이 일어났어요!', `${pickOne(WAR_STORY)} 남성이면서 체력이 ${WAR_STR} 이상인 직장인은 ${WAR_TURNS}턴 동안 강제로 군인이 되고 월급이 2배가 돼요. 복무하는 동안 승진·시너지·정치·불법 일은 쉬어요. (이번 게임 ${n}/${WAR_WARS}번째 전쟁)${out}`,
     res.slice(0, 8).map(r => fxm(`${r.name}님 군인 ${WAR_TURNS}턴 · 연봉 ${fmt(r.from)} → ${fmt(r.to)}`, 1)));
   return true;
 }
@@ -2398,8 +2403,41 @@ async function warTick(p){
   log(`${p.name}님이 전역했어요 · ${p.job}(으)로 복귀`); broadcast(`🎖️ ${p.name}님이 전역해서 ${jobTitle(p)}(으)로 돌아왔어요`, 3000);
   await ok('🎖️ 전역했어요', `${WAR_TURNS}턴의 군 복무를 무사히 마치고 돌아왔어요. 월급도 원래대로 돌아와요.`, [fxm(`연봉 ${fmt(was)} → ${fmt(p.salary)}`, 0), fxm('직업 ' + jobTitle(p), 0)]);
 }
+/* ---------- 쿠데타 ----------
+   장교가 있고 다른 플레이어 중에 대통령이 있으면, 장교가 사건 칸에 멈췄을 때 가끔 쿠데타를 일으킬 기회가 나와요.
+   성공하면 장교가 대통령이 되고 원래 대통령은 쫓겨나(dp) 다음 차례에 새 직업을 골라요. 실패하면 군에서 쫓겨나 직업을 새로 구해요. */
+const COUP_P = 0.2;
+const coupNeed = p => clamp(3 + (p.rank || 0), 3, 6);   // 소위 3 · 소령 4 · 대령 5 이하
+const coupTarget = p => (!!p && p.job === '장교' && !p.retired && !p.finished && !(p.wr > 0) && p.pos >= JOB_STOP && p.pos < RETIRE) ? (G.players.find(o => o !== p && isPres(o)) || null) : null;   // 전쟁 중인 군인은 쿠데타를 일으킬 수 없어요
+const COUP_OK = ['한밤중에 탱크가 시내로 들어섰어요. 방송국과 관저를 장악하자 대통령은 순순히 물러났어요.', '새벽 작전이 숨 가쁘게 성공했어요. 아침 뉴스는 새 정부 수립 소식으로 가득했어요.'];
+const COUP_NO = ['작전 직전에 계획이 새어 나갔어요. 부대원들은 흩어지고 군 수뇌부는 곧바로 해임을 통보했어요.', '동료 한 명이 밀고하면서 계획이 들통났어요. 군복을 벗고 쫓겨났어요.'];
+async function coupEvent(p){
+  const t = coupTarget(p); if (!t) return false;
+  const need = coupNeed(p), pres = TRACKS['국회의원'][2], who = jobTitle(p);
+  broadcast(`🪖 ${who} ${p.name}님이 쿠데타를 고민하고 있어요`, 2400);
+  const go = await ask({title: `🪖 ${p.name}님, 쿠데타를 일으킬까요?`, pend: '쿠데타를 고민하는',
+    body: `${t.name}님이 대통령이에요. 군을 움직일 기회가 왔어요. 룰렛 ${need} 이하가 나오면 성공해서 내가 대통령이 되고(연봉 ${fmt(pres[1])}) ${t.name}님은 자리에서 쫓겨나요. 실패하면 군에서 쫓겨나 직업을 새로 구해야 해요.`,
+    buttons: [{label: '쿠데타를 일으킨다', sub: `룰렛 ${need} 이하 성공 (${need * 10}%) · 실패하면 해임`, value: true, primary: true}, {label: '때를 기다린다', sub: '아무 일도 일어나지 않아요', value: false}]});
+  if (!go) { log(`${p.name}님은 쿠데타를 미뤘어요.`); return true; }
+  const r = await rollDie(p, '쿠데타', need);
+  if (r <= need) {
+    p.job = '국회의원'; p.rank = 2; p.salary = pres[1]; p.pn = -1; p.fp = false;   // 대통령 임기 시작 (당선된 턴은 세지 않아요)
+    if (G.rd && MODE === 'online' && t !== myP()) rdQ(t.id, 'D', 'd'); else t.dp = 1;   // 동시 진행: 쫓겨난 사람에게는 방장이 라운드가 끝날 때 적용해요
+    render();
+    log(`${p.name}님이 쿠데타에 성공해 대통령이 되었어요 · ${t.name}님은 쫓겨났어요`);
+    broadcast(`🪖 쿠데타 성공! ${p.name}님이 대통령이 되었고 ${t.name}님은 쫓겨났어요`, 4200);
+    await ok('🪖 쿠데타 성공!', `${pickOne(COUP_OK)} (룰렛 ${r} · ${need} 이하면 성공) ${p.name}님이 대통령이 되었어요. ${t.name}님은 다음 차례에 새 직업을 골라요. 대통령 임기는 ${PRES_TURNS}턴이에요.`, [fxm('직업 ' + jobTitle(p), 1), fxm('연봉 ' + fmt(p.salary), 1), fxm(`${t.name}님 쫓겨남`, -1)]);
+    return true;
+  }
+  p.job = null; p.salary = 0; p.rank = 0; render();
+  log(`${p.name}님의 쿠데타가 실패했어요 · 군에서 쫓겨났어요`); broadcast(`🪖 ${p.name}님의 쿠데타가 실패했어요. 군에서 쫓겨나 직업을 새로 구해요`, 3600);
+  await ok('쿠데타 실패…', `${pickOne(COUP_NO)} (룰렛 ${r} · ${need} 이하여야 성공) 직업을 새로 구해야 해요.`, [fxm('장교 해임', -1)]);
+  await applyJob(p, {title: `${p.name}님, 새 직업을 골라요`, body: '군에서 쫓겨난 뒤 새 출발을 해야 해요. 장교는 다시 할 수 없어요.', safe: true, skip: false, ex: ['장교']});
+  return true;
+}
 async function eventTile(p){
   if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired && Math.random() < WAR_P && await warEvent(p)) return;   // 취업한 뒤 아주 드물게 전쟁이 일어나 남성 직장인이 군인으로 징집돼요
+  if (coupTarget(p) && Math.random() < COUP_P && await coupEvent(p)) return;   // 장교가 있고 다른 사람 중에 대통령이 있으면 가끔 쿠데타 기회가 나와요
   if (p.job && synMatches(p).length && Math.random() < SYN_P && await synergyTile(p)) return;   // 짝이 되는 직업을 가진 사람이 있으면 가끔 함께 돈을 버는 시너지 이벤트가 나와요
   if (p.pos > 40 && p.pos < CAREER_STOP && !p.job && !p.retired && !((p.hs || 0) & 8) && Math.random() < SUS_P && await hsSuspect(p)) return;   // 고등학교 사건 칸에서 5% 확률로 수상한 사람이 나타나요
   if (p.pos >= JOB_STOP && p.cash >= 150 && Math.random() < 0.15) { await donateTile(p); return; }   // 취업한 뒤에는 사건 칸에서 가끔 기부 이벤트가 나와요
@@ -2697,9 +2735,9 @@ async function rollDie(p, what, need){
 }
 
 /* 일자리 지원: 마음에 드는 곳을 고르면 확률로 합격해요. 떨어지면 백수가 되고 내 차례 2번마다 다시 도전해요. */
-async function applyJob(p, {title, body, safe, skip}){
+async function applyJob(p, {title, body, safe, skip, ex}){   // ex: 목록에서 뺄 직업들
   const taken = new Set(G.players.filter(o => o !== p && o.job).map(o => o.job));
-  const pool = JOBS.filter(j => !j[2] || (j[2] === 1 && p.degree) || (j[2] === 2 && (p.gr || 0) >= 2)).filter(j => !taken.has(j[0]));
+  const pool = JOBS.filter(j => !j[2] || (j[2] === 1 && p.degree) || (j[2] === 2 && (p.gr || 0) >= 2)).filter(j => !taken.has(j[0]) && !(ex || []).includes(j[0]));
   const elig = pool.filter(j => jobOk(p, j)), opts = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => b[1] - a[1]);   // 능력치 조건을 채운 직업만, 연봉 높은 순
   const buttons = opts.map((o, k) => ({label: o[0] + (o[0] === '부사관' || o[0] === '장교' ? ' 입대' : ''), sub: `연봉 ${fmt(o[1])} · 룰렛 ${needOf(jobRate(p, o))} 이하면 합격 · 필요 ${reqText(o)}${o[3] !== undefined ? ' · ' + PN[o[3]] + ' 중요' : ''}`, value: k}));
   if (safe) buttons.push({label: PART_JOB[0] + '로 시작', sub: `연봉 ${fmt(PART_JOB[1])} · 룰렛 없이 바로 합격`, value: -1});
@@ -2707,7 +2745,7 @@ async function applyJob(p, {title, body, safe, skip}){
   if (darkEligible(p)) buttons.push({label: '🕶️ 어둠의 루트', sub: '면접 없이 시작해요 · 다른 사람의 돈을 털어서 벌지만 걸리면 전과가 남아요', value: -3, dark: true});
   const k = await ask({title, body: body + ` 능력치 조건을 채운 직업 ${opts.length}개만 보여요.`, pend: '직장을 고르는', buttons});
   if (k === -2) { addCash(p, 100); if (!p.degree) p.jf = (p.jf || 0) + 1; render(); log(`${p.name}님은 이번엔 구직을 쉬었어요.`); return false; }   // 구직을 쉬어도 어둠의 루트가 열려요
-  if (k === -3) { if (await darkJoin(p)) return true; return applyJob(p, {title, body, safe, skip}); }
+  if (k === -3) { if (await darkJoin(p)) return true; return applyJob(p, {title, body, safe, skip, ex}); }
   let job, salary, rate = 1;
   if (k === -1) { job = PART_JOB[0]; salary = PART_JOB[1]; }
   else { job = opts[k][0]; salary = opts[k][1]; rate = jobRate(p, opts[k]); }
@@ -3171,7 +3209,7 @@ function rdCanRoll(){
 function rdQ(t, op, v){ if (rdMine && rdMine.xs.length < 40) rdMine.xs.push([t, op, v]); }
 function rdCash(o, n){ if (G.rd && MODE === 'online' && o !== myP()) rdQ(o.id, 'c', n); else addCash(o, n); }
 function rdAll(op, v){ if (G.rd && MODE === 'online') rdQ('*', op, v); }
-const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l' || x[1] === 't') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || ((x[1] === 'L' || x[1] === 'W') && typeof x[2] === 'string' && x[2].length < 20));
+const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l' || x[1] === 't') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || ((x[1] === 'L' || x[1] === 'W' || x[1] === 'D') && typeof x[2] === 'string' && x[2].length < 20));
 function rdApplyX(a, x){
   const tg = x[0] === '*' ? G.players.filter(o => o !== a) : G.players.filter(o => o.id === x[0] && o !== a);
   tg.forEach(o => {
@@ -3179,7 +3217,8 @@ function rdApplyX(a, x){
     else if (x[1] === 'l') { if (o.pos < CAREER_STOP) addCash(o, -Math.min(x[2], o.cash)); else addCash(o, -x[2]); }
     else if (x[1] === 't') addCash(o, -Math.min(Math.max(0, x[2]), Math.max(0, o.cash)));   // 털린 돈 (빚은 만들지 않아요)
     else if (x[1] === 'L') lawOn(x[2], o);
-    else if (x[1] === 'W') warOn(o);
+    else if (x[1] === 'W') { o.wc = Math.max(o.wc || 0, parseInt(String(x[2]).slice(1), 10) || 1); warOn(o); }
+    else if (x[1] === 'D') { if (isPres(o)) o.dp = 1; }   // 쿠데타로 쫓겨난 대통령
   });
 }
 function rdAnnounce(text){
@@ -4428,7 +4467,8 @@ const RULES = '<div class="rules">' +
   '<li>취업한 뒤에는 사건 칸에서 가끔 <b>기부 이벤트</b>가 나와요. 기부하면 돈이 줄고 성격·외모·유머가 올라요 (많이 낼수록 더 올라요).</li>' +
   '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 대학이 필요 없는 직업은 승진을 <b>최대 3번</b>까지 할 수 있지만, 3번째 승진은 기회도 드물고 성공 확률도 매우 낮아요. 연애는 고등학교부터 가능해요.</li>' +
   '<li><b>직업 시너지</b>: 취업한 사람이 사건 칸에 멈췄을 때 다른 플레이어 중에 짝이 되는 직업이 있으면 25% 확률로 두 사람이 함께 돈을 버는 특별 이벤트가 나와요. 예를 들면 어부와 밀수왕이 비밀 항로로 거래하거나, 가수와 작곡가가 히트곡을 내거나, 스트리머와 가수가 합동 방송을 해요. 어둠의 직업과 일반 직업이 엮이는 수상한 조합도 많아요. 경찰관이 소매치기에게서 정보를 사거나, 변호사가 조직 보스의 법률 방패가 되거나, 파일럿이 밀수왕의 화물을 나르는 식이에요. 두 사람 모두 자기 연봉에 비례해서 돈을 받고, 손해 보는 사람은 없어요.</li>' +
-  '<li><b>전쟁</b>: 취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 ' + WAR_STR + ' 이상인 직장인은 ' + WAR_TURNS + '턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요. 군인으로 있는 동안은 승진, 직업 시너지, 정치 활동, 불법 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 은퇴가 가까운 사람은 징집되지 않고, 한 사람이 징집되는 건 한 번뿐이에요.</li>' +
+  '<li><b>전쟁</b>: 취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 ' + WAR_STR + ' 이상인 직장인은 ' + WAR_TURNS + '턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요. 군인으로 있는 동안은 승진, 직업 시너지, 정치 활동, 불법 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 은퇴가 가까운 사람은 징집되지 않아요. 전쟁은 한 게임에 최대 ' + WAR_WARS + '번까지만 일어나고, 한 사람이 징집되는 것도 최대 ' + WAR_MAX + '번이에요.</li>' +
+  '<li><b>쿠데타</b>: 장교가 있고 다른 플레이어 중에 대통령이 있으면, 장교가 사건 칸에 멈췄을 때 가끔(' + Math.round(COUP_P * 100) + '%) 쿠데타를 일으킬 기회가 나와요. 룰렛에서 소위 3 · 소령 4 · 대령 5 이하가 나오면 성공해서 장교가 대통령이 되고, 원래 대통령은 쫓겨나 새 직업을 골라요. 실패하면 군에서 쫓겨나 직업을 새로 구해야 해요. 전쟁 중인 군인은 쿠데타를 일으킬 수 없어요.</li>' +
   '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 15턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
