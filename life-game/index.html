@@ -251,6 +251,9 @@ button.dcard:hover:not(:disabled){border-color:var(--accent);transform:translate
 .opt:disabled{opacity:.45;cursor:not-allowed}
 .opt.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .opt.primary small{color:inherit;opacity:.85}
+.opt.dark{background:#0d0b0a;color:#f1e9e2;border-color:#4a3f39}   /* 어둠의 루트는 검은 상자 */
+.opt.dark small{color:#b9ab9f}
+.opt.dark:hover:not(:disabled){background:#1b1715;border-color:var(--accent)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:60;
   width:max-content;max-width:min(560px,calc(100% - 32px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 
@@ -730,7 +733,7 @@ function darkTake(p, o, amt){   // 훔치기: 온라인 동시 진행에서는 �
 async function darkOffer(p){
   const go = await ask({title: `${p.name}님 앞에 수상한 사람이 나타났어요`, pend: '갈림길에 선',
     body: '"취업이 잘 안 풀린다며? 면접 같은 건 없어. 대신 남의 주머니를 털어야 해." 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만, 걸리면 벌금과 감옥, 전과가 남아요. 같은 사람을 세 번 털면 무조건 붙잡혀요.',
-    buttons: [{label: '정직하게 다시 도전한다', sub: '차례 2번마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 15개 중에서 고르기', value: true}]});
+    buttons: [{label: '정직하게 다시 도전한다', sub: '차례 2번마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 15개 중에서 고르기', value: true, dark: true}]});
   return go ? darkJoin(p) : false;
 }
 async function darkJoin(p){
@@ -738,7 +741,7 @@ async function darkJoin(p){
   let pool = DARK.filter(d => !taken.has(d.n) && darkOk(p, d));
   if (!pool.length) pool = DARK.filter(d => !taken.has(d.n) && !Object.keys(d.req).length);
   if (!pool.length) return false;
-  const buttons = pool.map((d, i) => ({label: d.e + ' ' + d.n, sub: `${d.c >= 4 ? '고위험 · 고수익 · ' : ''}기본 수입 ${fmt(d.base)} · 걸릴 확률 ${d.c * 10}% · 필요 ${darkReq(d)} · ${d.d}`, value: i}));
+  const buttons = pool.map((d, i) => ({label: d.e + ' ' + d.n, sub: `${d.c >= 4 ? '고위험 · 고수익 · ' : ''}기본 수입 ${fmt(d.base)} · 걸릴 확률 ${d.c * 10}% · 필요 ${darkReq(d)} · ${d.d}`, value: i, dark: true}));
   buttons.push({label: '돌아가기', sub: '정직하게 다시 도전해요', value: -1});
   const k = await ask({title: `${p.name}님, 어떤 어둠의 직업을 고를까요?`, pend: '어둠의 직업을 고르는', body: `면접은 없어요. 정산일마다 기본 수입에 더해 다른 플레이어의 돈을 털어요. 같은 사람을 세 번 털면 무조건 붙잡혀요. 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`, buttons});
   if (k < 0 || !pool[k]) return false;
@@ -754,7 +757,7 @@ async function darkArrest(p, d, third){
   const a = addStat(p, 4, -2, true); render();
   log(`${p.name}님이 붙잡혔어요 · 벌금 ${fmt(fine)} · 전과 ${p.cr}회`); broadcast(`🚨 ${p.name}님이 붙잡혔어요! 벌금 ${fmt(fine)} · 두 턴 쉬어요`, 3200);
   await ok('🚨 붙잡혔어요!', pickOne(third ? ARREST_3 : ARREST_T) + ' 벌금을 내고 직업을 잃었어요. 전과가 남아서 취업과 연애, 결혼이 더 어려워지고 공직·경찰 같은 직업은 갈 수 없어요.',
-    [fxm('벌금 -' + fmt(fine), -1), fxm('직업을 잃었어요', -1), fxm('두 턴 쉬기', -1), fxm('전과 ' + p.cr + '회', -1), a ? fxm('성격 ' + a, -1) : fxm('성격 그대로', 0)]);
+    [fxm('벌금 -' + fmt(fine), -1), fxm('직업을 잃었어요', -1), fxm('두 턴 쉬기', -1), p.cr === CR_LEGEND ? fxm('전과 ' + p.cr + '회 · 범죄계의 전설! 최종 점수에 가산점', 1) : fxm('전과 ' + p.cr + '회' + (p.cr > CR_LEGEND ? ' · 가산점 늘었어요' : ''), p.cr > CR_LEGEND ? 1 : -1), a ? fxm('성격 ' + a, -1) : fxm('성격 그대로', 0)]);
 }
 async function darkSurrender(p){
   const fine = Math.max(150, Math.round(darkFine(p) / 2 / 10) * 10);
@@ -770,8 +773,8 @@ async function darkWork(p){
     const plan = darkPlan(p, d);
     const warn = t => darkCnt(p, t.o) >= 2 ? ' · ⚠️ 세 번째라 무조건 붙잡혀요' : darkCnt(p, t.o) ? ` · ${darkCnt(p, t.o)}번 털었어요` : '';
     const buttons = [];
-    if (plan.length) buttons.push(pickKind ? {label: d.e + ' 한 명을 노린다', sub: `${d.need ? '룰렛 ' + d.need + ' 이하면 성공 · ' : ''}걸릴 확률 ${chance * 10}%${cop} · 노릴 수 있는 사람 ${plan.length}명`, value: 'go', primary: true}
-      : {label: d.e + ' 일을 벌인다', sub: plan.map(t => `${t.o.name}님 약 ${fmt(t.amt)}${warn(t)}`).join(' / ') + ` · 걸릴 확률 ${chance * 10}%${cop}`, value: 'go', primary: true});
+    if (plan.length) buttons.push(pickKind ? {label: d.e + ' 한 명을 노린다', sub: `${d.need ? '룰렛 ' + d.need + ' 이하면 성공 · ' : ''}걸릴 확률 ${chance * 10}%${cop} · 노릴 수 있는 사람 ${plan.length}명`, value: 'go', primary: true, dark: true}
+      : {label: d.e + ' 일을 벌인다', sub: plan.map(t => `${t.o.name}님 약 ${fmt(t.amt)}${warn(t)}`).join(' / ') + ` · 걸릴 확률 ${chance * 10}%${cop}`, value: 'go', primary: true, dark: true});
     buttons.push({label: '이번엔 몸을 사린다', sub: '아무것도 하지 않고 기본 수입만 받아요', value: 'rest', primary: !plan.length});
     buttons.push({label: '자수하고 새 출발', sub: `벌금 ${fmt(Math.max(150, Math.round(darkFine(p) / 2 / 10) * 10))} · 직업을 내려놓고 정직하게 · 전과는 늘지 않아요`, value: 'surr'});
     const v = await ask({title: `${d.e} ${p.name}님, 오늘의 일감`, pend: '어둠의 일을 고민하는',
@@ -1042,9 +1045,12 @@ function parts(p){
     study: p.grade * 5 + (p.gr || 0) * 3 + (p.pr[0] + p.pr[1] + p.pr[2]) * 0.6 + (p.pr[3] + p.pr[4] + p.pr[5]) * 0.45,
     bond: (p.spouse ? 20 : p.love ? 6 : 0) + (p.pt && (p.spouse || p.love) ? ptAvg(p.pt) : 0),
     kids: p.kids * 10,
-    career: (p.job ? p.salary / 400 : 0) - (p.cr || 0) * 6 + (p.house ? (HOUSE_PTS[Math.max(0, HOUSES.findIndex(h => h.name === p.house.name))] || 8) : 0)
+    career: (p.job ? p.salary / 400 : 0) + crScore(p.cr) + (p.house ? (HOUSE_PTS[Math.max(0, HOUSES.findIndex(h => h.name === p.house.name))] || 8) : 0)
   };
 }
+/* 전과 점수: 1~3회는 한 번에 -6점이에요. 4회 이상이면 '범죄계의 전설'로 쳐서 오히려 가산점이 붙어요 (4회 +10 · 5회 +16 · 6회 +22 …) */
+const CR_LEGEND = 4;
+const crScore = n => { n = n || 0; return n >= CR_LEGEND ? 10 + (n - CR_LEGEND) * 6 : -6 * n; };
 const score = p => { const q = parts(p); return q.money + q.study + q.bond + q.kids + q.career; };
 const fp = n => { const v = Math.round(n * 10) / 10; return (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('ko-KR', {maximumFractionDigits: 1}); };
 const STAT_MAX = 999;
@@ -1223,7 +1229,7 @@ function ask({title, body = '', html = '', fx = [], buttons, pend}){
     if (html) h += html;
     if (fx.length) h += '<div class="fx">' + fx.map(f => `<span class="chip ${f.k || ''}">${esc(f.t)}</span>`).join('') + '</div>';
     h += '<div class="opts">' + buttons.map((b, i) =>
-      `<button type="button" class="opt ${b.primary ? 'primary' : ''}" data-i="${i}" ${b.disabled ? 'disabled' : ''}><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('') + '</div>';
+      `<button type="button" class="opt ${b.primary ? 'primary' : ''}${b.dark ? ' dark' : ''}" data-i="${i}" ${b.disabled ? 'disabled' : ''}><b>${esc(b.label)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('') + '</div>';
     sheet.innerHTML = h;
     let rrec = null;   // 동시 진행: 일어난 사건·선택·결과를 모아 두었다가 라운드 정리 카드에 보여 줘요
     if (G && G.rd && MODE === 'online' && rdMine && acting && rdMine.ev.length < 8) {
@@ -1521,7 +1527,7 @@ function renderPlayers(){
     if (p.job === '국회의원' && (p.rank || 0) >= 2 && !p.retired) tags.push(`<span class="tag">대통령 임기 ${Math.max(0, p.pn || 0)}/${PRES_TURNS}턴</span>`);
     if (p.fp) tags.push('<span class="tag">전직 대통령</span>');
     if (isDark(p)) tags.push('<span class="tag">🕶️ 어둠의 직업</span>');
-    if (p.cr) tags.push(`<span class="tag">전과 ${p.cr}회</span>`);
+    if (p.cr) tags.push(`<span class="tag">전과 ${p.cr}회${p.cr >= CR_LEGEND ? ' · 전설 가산점' : ''}</span>`);
     if (p.house) tags.push(`<span class="tag">${esc(p.house.name)} · 시세 ${fmt(p.house.value)}</span>`);
     else if (p.rt >= 0 && HOUSES[p.rt]) tags.push(`<span class="tag">임대 ${HOUSES[p.rt].name}</span>`);
     if ((G.rd ? i === mine : isCur) && canAct() && p.debt > 0 && p.cash > 0) tags.push(`<button type="button" class="mini" data-repay="${p.id}">빚 갚기</button>`);
@@ -2517,7 +2523,7 @@ async function applyJob(p, {title, body, safe, skip}){
   const buttons = opts.map((o, k) => ({label: o[0] + (o[0] === '부사관' || o[0] === '장교' ? ' 입대' : ''), sub: `연봉 ${fmt(o[1])} · 룰렛 ${needOf(jobRate(p, o))} 이하면 합격 · 필요 ${reqText(o)}${o[3] !== undefined ? ' · ' + PN[o[3]] + ' 중요' : ''}`, value: k}));
   if (safe) buttons.push({label: PART_JOB[0] + '로 시작', sub: `연봉 ${fmt(PART_JOB[1])} · 룰렛 없이 바로 합격`, value: -1});
   if (skip) buttons.push({label: '이번엔 쉰다', sub: '지원하지 않고 구직 수당 +100만원만 받아요', value: -2});
-  if (darkEligible(p)) buttons.push({label: '🕶️ 어둠의 루트', sub: '면접 없이 시작해요 · 다른 사람의 돈을 털어서 벌지만 걸리면 전과가 남아요', value: -3});
+  if (darkEligible(p)) buttons.push({label: '🕶️ 어둠의 루트', sub: '면접 없이 시작해요 · 다른 사람의 돈을 털어서 벌지만 걸리면 전과가 남아요', value: -3, dark: true});
   const k = await ask({title, body: body + ` 능력치 조건을 채운 직업 ${opts.length}개만 보여요.`, pend: '직장을 고르는', buttons});
   if (k === -2) { addCash(p, 100); if (!p.degree) p.jf = (p.jf || 0) + 1; render(); log(`${p.name}님은 이번엔 구직을 쉬었어요.`); return false; }   // 구직을 쉬어도 어둠의 루트가 열려요
   if (k === -3) { if (await darkJoin(p)) return true; return applyJob(p, {title, body, safe, skip}); }
@@ -3481,10 +3487,10 @@ function renderResult(){
     rows.map((r, i) => `<tr class="${i === 0 ? 'win' : ''}"><td>${i + 1}</td>` +
       `<td><span class="dot sm" style="background:var(--p${pc(r.p)})">${esc(initial(r.p))}</span>${esc(r.p.name)}${i === 0 ? '<span class="fwe">🎆</span>' : ''}<small>${esc(jobTitle(r.p))}</small></td>` +
       `<td>${fp(r.q.money)}</td><td>${fp(r.q.study)}<small class="sub">학업 ${r.p.grade}점 · 체${r.p.pr[0]} 센${r.p.pr[1]} 지${r.p.pr[2]} 외${r.p.pr[3]} 성${r.p.pr[4]} 유${r.p.pr[5]}</small></td>` +
-      `<td>${fp(r.q.bond)}<small class="sub">${r.p.spouse ? '결혼' : r.p.love ? '연애 중' : ''}</small></td><td>${fp(r.q.kids)}<small class="sub">${r.p.kids}명</small></td><td>${fp(r.q.career)}${r.p.cr ? `<small class="sub">전과 ${r.p.cr}회</small>` : ''}</td>` +
+      `<td>${fp(r.q.bond)}<small class="sub">${r.p.spouse ? '결혼' : r.p.love ? '연애 중' : ''}</small></td><td>${fp(r.q.kids)}<small class="sub">${r.p.kids}명</small></td><td>${fp(r.q.career)}${r.p.cr ? `<small class="sub">전과 ${r.p.cr}회 (${r.p.cr >= CR_LEGEND ? '가산점 +' : '−'}${Math.abs(crScore(r.p.cr))}점)</small>` : ''}</td>` +
       `<td class="tot"><b>${fp(r.total)}</b><i style="width:${Math.max(3, Math.max(0, r.total) / max * 100).toFixed(1)}%"></i></td></tr>`).join('') +
     '</tbody></table></div>' +
-    '<p class="note">총점 = 돈 (현금 − 빚 + 집 시세, 3,000만원당 1점) + 학업 (1점당 5점) + 체력·센스·지능 (1점당 0.6점) + 외모·성격·유머 (1점당 0.45점) + 결혼 20점 (연애 중이면 6점) + 자녀 (1명당 10점) + 직업 (연봉 400만원당 1점) + 집 (반지하 4 · 원룸 8 · 빌라 14 · 주택 22 · 아파트 32점). 은퇴 보너스는 돈에 포함돼요.</p>' +
+    '<p class="note">총점 = 돈 (현금 − 빚 + 집 시세, 3,000만원당 1점) + 학업 (1점당 5점) + 체력·센스·지능 (1점당 0.6점) + 외모·성격·유머 (1점당 0.45점) + 결혼 20점 (연애 중이면 6점) + 자녀 (1명당 10점) + 직업 (연봉 400만원당 1점) + 집 (반지하 4 · 원룸 8 · 빌라 14 · 주택 22 · 아파트 32점) − 전과 (1회당 6점, 3회까지 −18점). 전과가 <b>4회 이상</b>이면 감점 대신 "범죄계의 전설" 가산점 (4회 +10점, 이후 1회마다 +6점). 은퇴 보너스는 돈에 포함돼요.</p>' +
     `<div class="actions" style="align-items:center">${actions}</div>`;
   resultFireworks();
   const again = $('#again'), reset = $('#reset');
@@ -4193,7 +4199,8 @@ const RULES = '<div class="rules">' +
   JOBLIST +
   '<h3>🏆 점수</h3><ul>' +
   '<li>은퇴 칸에 일찍 도착할수록 보너스가 커요.</li>' +
-  '<li>돈 3,000만원 = 1점 · 학업 1점 = 5점 · 결혼 20점 · 자녀 1명 10점 · 연봉 400만원 = 1점 · 내 집 4~56점(등급별)</li></ul>' +
+  '<li>돈 3,000만원 = 1점 · 학업 1점 = 5점 · 결혼 20점 · 자녀 1명 10점 · 연봉 400만원 = 1점 · 내 집 4~56점(등급별)</li>' +
+  '<li><b>전과</b>는 1회당 −6점이에요(3회까지). 그런데 <b>4회 이상</b>이 되면 감점이 사라지고 "범죄계의 전설" 가산점이 붙어요 (4회 +10점, 이후 1회마다 +6점).</li></ul>' +
   '<h3>⌨️ 키보드</h3><ul>' +
   '<li><b>Space</b> 룰렛 · <b>↑/↓ + Enter</b> 선택 · 채팅은 <b>Enter</b> 전송, <b>Shift+Enter</b> 줄바꿈</li></ul></div>';
 function renderNames(){
