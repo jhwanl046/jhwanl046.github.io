@@ -660,7 +660,7 @@ const TRACK4 = {'가수':['전설의 가수',14000],'배우':['레전드 배우'
 Object.keys(TRACK4).forEach(k => { if (TRACKS[k] && TRACKS[k].length === 3) TRACKS[k].push(TRACK4[k]); });
 const jobTitle = p => !p.job ? '' : TRACKS[p.job] ? TRACKS[p.job][p.rank || 0][0] : RANK_PRE[p.rank || 0] + p.job;
 /* ---------- 어둠의 루트 ----------
-   대학 없이 취업에 두 번 떨어지면 고를 수 있어요. 다른 플레이어의 돈을 털어서 벌고, 걸리면 벌금·감옥·전과가 남아요.
+   대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면 구직 목록에 버튼이 나와요. 다른 플레이어의 돈을 털어서 벌고, 걸리면 벌금·감옥·전과가 남아요.
    같은 사람을 세 번 털면 무조건 붙잡혀요. kind: rand 무작위 · house 집 가진 사람 · pick 직접 지목(룰렛) · rich 현금 1위 · debt 빚 있는 사람 · fam 가족 있는 사람 · work 직장인 · gamble 사기 도박(룰렛) · all 모두 */
 const DARK = [
   {n:'소매치기', e:'👛', base:1200, c:1, kind:'rand', k:1, pct:0.03, min:80, cap:600, req:{}, d:'붐비는 곳에서 한 명의 지갑을 슬쩍해요. 조금씩 훔치지만 잘 안 걸려요.', w:'지하철에서 지갑을 슬쩍했어요.'},
@@ -685,7 +685,7 @@ const isDark = p => !!p && !!p.job && !!darkDef(p.job);
 const honest = p => !!p.job && !isDark(p);
 const darkOk = (p, d) => Object.entries(d.req || {}).every(([i, v]) => (p.pr[i] || 0) >= v);
 const darkReq = d => { const ks = Object.keys(d.req || {}); return ks.length ? ks.map(i => PN[i] + ' ' + d.req[i]).join(' · ') : '조건 없음'; };
-const darkEligible = p => !p.degree && (p.jf || 0) >= 2 && !p.job && !p.retired && p.pos >= JOB_STOP;
+const darkEligible = p => !p.degree && (p.jf || 0) >= 1 && !p.job && !p.retired && p.pos >= JOB_STOP;   // jf: 백수가 된 뒤 구직에서 떨어지거나 쉰 횟수 (1번이면 충분해요)
 const NOREC = new Set(['국회의원', '판사', '변호사', '경찰관', '공무원', '부사관', '장교']);   // 전과가 있으면 못 가는 직업
 const crPen = p => Math.min(p.cr || 0, 3);
 const darkCnt = (p, o) => (p.dv && p.dv[o.id]) || 0;
@@ -729,7 +729,7 @@ function darkTake(p, o, amt){   // 훔치기: 온라인 동시 진행에서는 �
 }
 async function darkOffer(p){
   const go = await ask({title: `${p.name}님 앞에 수상한 사람이 나타났어요`, pend: '갈림길에 선',
-    body: '"두 번이나 떨어졌다며? 면접 같은 건 없어. 대신 남의 주머니를 털어야 해." 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만, 걸리면 벌금과 감옥, 전과가 남아요. 같은 사람을 세 번 털면 무조건 붙잡혀요.',
+    body: '"취업이 잘 안 풀린다며? 면접 같은 건 없어. 대신 남의 주머니를 털어야 해." 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만, 걸리면 벌금과 감옥, 전과가 남아요. 같은 사람을 세 번 털면 무조건 붙잡혀요.',
     buttons: [{label: '정직하게 다시 도전한다', sub: '차례 2번마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 15개 중에서 고르기', value: true}]});
   return go ? darkJoin(p) : false;
 }
@@ -2519,7 +2519,7 @@ async function applyJob(p, {title, body, safe, skip}){
   if (skip) buttons.push({label: '이번엔 쉰다', sub: '지원하지 않고 구직 수당 +100만원만 받아요', value: -2});
   if (darkEligible(p)) buttons.push({label: '🕶️ 어둠의 루트', sub: '면접 없이 시작해요 · 다른 사람의 돈을 털어서 벌지만 걸리면 전과가 남아요', value: -3});
   const k = await ask({title, body: body + ` 능력치 조건을 채운 직업 ${opts.length}개만 보여요.`, pend: '직장을 고르는', buttons});
-  if (k === -2) { addCash(p, 100); render(); log(`${p.name}님은 이번엔 구직을 쉬었어요.`); return false; }
+  if (k === -2) { addCash(p, 100); if (!p.degree) p.jf = (p.jf || 0) + 1; render(); log(`${p.name}님은 이번엔 구직을 쉬었어요.`); return false; }   // 구직을 쉬어도 어둠의 루트가 열려요
   if (k === -3) { if (await darkJoin(p)) return true; return applyJob(p, {title, body, safe, skip}); }
   let job, salary, rate = 1;
   if (k === -1) { job = PART_JOB[0]; salary = PART_JOB[1]; }
@@ -2533,11 +2533,11 @@ async function applyJob(p, {title, body, safe, skip}){
     await ok('합격했어요!', k === -1 ? `${job}로 일을 시작해요. 첫 출근길이 설레요.` : `${pickOne(STORY.jobY)} ${job}에 합격했어요. (룰렛 ${r} · ${need} 이하면 합격)`, [fxm('연봉 ' + fmt(salary), 1)]);
     return true;
   }
-  p.job = null; p.salary = 0; if (!p.degree) p.jf = (p.jf || 0) + 1; render();   // 대학 없이 연달아 떨어진 횟수
+  p.job = null; p.salary = 0; if (!p.degree) p.jf = (p.jf || 0) + 1; render();   // 대학 없이 구직에서 떨어지거나 쉰 횟수
   log(`${p.name}님 ${job} 불합격 (룰렛 ${r} / ${need} 이하 필요)`);
   broadcast(`${p.name}님은 ${job} 면접에서 떨어졌어요.`, 2600);
   await ok('아쉽게 떨어졌어요', `${pickOne(STORY.jobN)} 내 차례 2번마다 다시 도전할 수 있어요. (룰렛 ${r} · ${need} 이하여야 합격)`, []);
-  if (p.jf === 2 && darkEligible(p)) return darkOffer(p);   // 두 번 떨어지면 어둠의 속삭임이 들려요
+  if (p.jf === 1 && darkEligible(p)) return darkOffer(p);   // 처음 떨어지면 어둠의 속삭임이 들려요 (그 뒤로는 구직 목록에 버튼이 나와요)
   return false;
 }
 async function gradSchool(p){
@@ -4165,7 +4165,7 @@ const JOBLIST = '<h3>💼 직업 목록</h3><p class="jnote">금액은 연봉이
   '<div class="jgrp"><b>예체능 (승진 가능)</b>' + jobChips(j => !j[2] && ARTS.has(j[0])) + '</div>' +
   '<div class="jgrp"><b>대학 졸업 필요</b>' + jobChips(j => j[2] === 1) + '</div>' +
   '<div class="jgrp"><b>박사 필요</b>' + jobChips(j => j[2] === 2) + '</div>' +
-  '<div class="jgrp"><b>어둠의 직업 (대학 없이 구직에 두 번 떨어지면 선택할 수 있어요)</b><table class="jt"><thead><tr><th>직업</th><th>기본 수입</th><th>필요 능력치</th></tr></thead><tbody>' + DARK.map(d => `<tr><td>${esc(d.n)}${d.c >= 4 ? ' (고위험·고수익)' : ''}</td><td class="num">${fmt(d.base)}</td><td>${esc(darkReq(d))}</td></tr><tr><td colspan="3" class="jd">걸릴 확률 ${d.c * 10}% · ${esc(d.d)}</td></tr>`).join('') + '</tbody></table></div>';
+  '<div class="jgrp"><b>어둠의 직업 (대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 쉬면 구직 목록에서 고를 수 있어요)</b><table class="jt"><thead><tr><th>직업</th><th>기본 수입</th><th>필요 능력치</th></tr></thead><tbody>' + DARK.map(d => `<tr><td>${esc(d.n)}${d.c >= 4 ? ' (고위험·고수익)' : ''}</td><td class="num">${fmt(d.base)}</td><td>${esc(darkReq(d))}</td></tr><tr><td colspan="3" class="jd">걸릴 확률 ${d.c * 10}% · ${esc(d.d)}</td></tr>`).join('') + '</tbody></table></div>';
 const RULES = '<div class="rules">' +
   '<h3>🎯 목표</h3><ul>' +
   '<li>유아에서 시작해 <b>300칸</b>을 지나 은퇴, 결승선까지! 끝났을 때 <b>점수가 가장 높은 사람</b>이 승리해요.</li>' +
@@ -4182,7 +4182,7 @@ const RULES = '<div class="rules">' +
   '<li>지도 곳곳의 <b>⚡ 운명 칸</b>은 늘 같은 자리예요. 멈추면 룰렛을 돌려 상대의 돈을 빼앗거나 선물하고, 모두가 벌거나 잃기도 해요.</li>' +
   '<li>취업한 뒤에는 사건 칸에서 가끔 <b>기부 이벤트</b>가 나와요. 기부하면 돈이 줄고 성격·외모·유머가 올라요 (많이 낼수록 더 올라요).</li>' +
   '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 대학이 필요 없는 직업은 승진을 <b>최대 3번</b>까지 할 수 있지만, 3번째 승진은 기회도 드물고 성공 확률도 매우 낮아요. 연애는 고등학교부터 가능해요.</li>' +
-  '<li><b>어둠의 루트</b>: 대학 없이 연달아 두 번 취업에 떨어지면, 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 돈의 25%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 40~60%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요.</li>' +
+  '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 돈의 25%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 40~60%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요.</li>' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 15턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
   '<li>취업·결혼·집 대출은 룰렛을 한 번 더 돌려 <b>기준 숫자 이하</b>면 성공이에요.</li>' +
