@@ -1176,9 +1176,9 @@ function lookSvg(sex, ci, hr, ac, sz, ot){
   return `<svg viewBox="-62 -80 124 132" width="${sz || 44}" height="${Math.round((sz || 44) * 132 / 124)}" aria-hidden="true">${tokenArt(sex, `var(--p${ci})`, hr, ac, f, ot)}</svg>`;
 }
 const lookOpts = (names, sel) => names.map((n, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`).join('');
-const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp','jf','cr','dv','hs','wr','ws','wn','wc','dp'];
+const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp','jf','cr','dv','hs','wr','ws','wn','wc','dp','wk'];
 const PALWAYS = new Set(['id','name','color','pos','cash','pr','sex']);
-const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false, jf: 0, cr: 0, dv: {}, hs: 0, wr: 0, ws: 0, wn: 0, wc: 0, dp: 0});
+const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false, jf: 0, cr: 0, dv: {}, hs: 0, wr: 0, ws: 0, wn: 0, wc: 0, dp: 0, wk: ''});
 function packG(g){
   const o = Object.assign({}, g, {pk: 1});
   const df = pdef();
@@ -1764,6 +1764,7 @@ function applyLaw(rule){
     else if (rule === 'looks') stat(3, '외모');
     else if (rule === 'kind') stat(4, '성격');
     else if (rule === 'humor') stat(5, '유머');
+    else if (rule.charAt(0) === '~') worldOn(rule, o, {add, stat, works, sal, res});   // '~'로 시작하면 세계 이벤트예요 (아래 WORLD)
   });
   return res;
 }
@@ -2443,6 +2444,7 @@ async function coupEvent(p){
 async function eventTile(p){
   if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired && Math.random() < WAR_P && await warEvent(p)) return;   // 취업한 뒤 아주 드물게 전쟁이 일어나 남성 직장인이 군인으로 징집돼요
   if (coupTarget(p) && Math.random() < COUP_P && await coupEvent(p)) return;   // 장교가 있고 다른 사람 중에 대통령이 있으면 가끔 쿠데타 기회가 나와요
+  if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired && worldCount() < WORLD_MAX && Math.random() < WORLD_P && await worldEvent(p)) return;   // 가끔 모든 플레이어에게 영향을 주는 세계 사건이 일어나요 (호황·불황·집값·금리·팬데믹 …)
   if (p.job && synMatches(p).length && Math.random() < SYN_P && await synergyTile(p)) return;   // 짝이 되는 직업을 가진 사람이 있으면 가끔 함께 돈을 버는 시너지 이벤트가 나와요
   if (p.pos > 40 && p.pos < CAREER_STOP && !p.job && !p.retired && !((p.hs || 0) & 8) && Math.random() < SUS_P && await hsSuspect(p)) return;   // 고등학교 사건 칸에서 5% 확률로 수상한 사람이 나타나요
   if (p.job && !p.retired && !(p.wr > 0) && (p.rank || 0) < maxRank(p.job) && Math.random() < ((p.rank || 0) >= 2 ? 0.25 : 0.45)) { await promoTile(p); return; }   // 승진 기회는 기부·집 구입보다 먼저 판정해요 (뒤에 두면 그 이벤트들이 사건 칸을 먼저 가져가 실제 확률이 18%까지 떨어졌어요)
@@ -2504,6 +2506,94 @@ const BIRTH = 100, GIFT = 30, WEDDING = 400, WFAIL = 80, SINGLE = 300;
 const KID_COST = 400, RENT = 550, JOBLESS_PAY = 300, DEBT_RATE = 0.05;
 /* 차례 3번마다 정산일, 차례 2번마다 구직(일자리가 없는 사람만) */
 const PAY_EVERY = 3, HUNT_EVERY = 2;
+
+/* ----- 세계 이벤트: 모든 플레이어에게 영향을 주는 사건 -----
+   법률과 같은 길로 적용돼요(applyLaw → 온라인에서는 방장이 라운드가 끝날 때 lawOn으로 적용). 그래서 규칙 문자열('~boom', '~lot:B' 처럼 20자 미만)에
+   필요한 값(복권 당첨자, 팬데믹 기준 체력)을 미리 담아 두고, 적용하는 쪽에서는 무작위를 쓰지 않아요. 일어난 사건은 모두의 wk에 한 글자씩 남겨서 한 게임에 같은 사건이 두 번 나오지 않게 해요. */
+const WORLD_P = 0.06, WORLD_MAX = 5;   // 취업한 사람이 사건 칸에 멈출 때마다 6% · 한 게임에 최대 5번
+const LOT_PRIZE = 3000;
+const worldSeen = () => G.players.map(o => o.wk || '').join('');
+const worldCount = () => G.players.reduce((m, o) => Math.max(m, (o.wk || '').length), 0);
+const wPct = (n, r) => Math.max(10, Math.round(n * r / 10) * 10);   // n의 r배 (10만원 단위, 최소 10만원)
+const rentOf = o => (o.rt >= 0 && HOUSES[o.rt] ? HOUSES[o.rt].rent : RENT);
+const houseTier = o => { const i = HOUSES.findIndex(h => h.name === o.house.name); return i < 0 ? 3 : i; };
+const hv = (o, k, r) => { if (!o.house) return; o.house.value = Math.round(o.house.value * r); k.res.push(`${o.name} 집값 ${r > 1 ? '+' : '-'}${Math.round(Math.abs(r - 1) * 100)}%`); };
+const wAdult = o => o.pos >= JOB_STOP;   // 취업할 나이가 된 사람 (돈이 오가는 사건은 이 사람들에게만)
+const WORLD = [
+  {n: 'boom', c: 'a', ic: '📈', h: '경제 호황', st: ['수출이 사상 최대를 찍고 주식 시장이 들썩여요.', '공장마다 주문이 밀려들고 거리에 활기가 넘쳐요.', '기업들이 앞다퉈 성과급을 푸는 호황이 찾아왔어요.'],
+    d: () => `직장인은 연봉의 8%를 성과급으로 받아요. 일하지 않는 어른도 ${fmt(MS(200))}을 받고, 집이 있으면 집값이 5% 올라요.`,
+    fx(o, k) { if (!wAdult(o)) return; k.add(k.works ? Math.max(MS(300), wPct(k.sal, 0.08)) : MS(200)); hv(o, k, 1.05); }},
+  {n: 'bust', c: 'b', ic: '📉', h: '경제 불황', st: ['주가가 폭락하고 기업들이 허리띠를 졸라매기 시작했어요.', '수출길이 막히고 가게마다 손님이 뚝 끊겼어요.', '갑작스러운 경기 침체로 모두의 지갑이 얇아졌어요.'],
+    d: () => `직장인은 연봉의 7%만큼 상여가 깎이고, 일하지 않는 어른도 ${fmt(MS(150))}을 더 써요. 집이 있으면 집값이 5% 내려요.`,
+    fx(o, k) { if (!wAdult(o)) return; k.add(-(k.works ? Math.max(MS(300), wPct(k.sal, 0.07)) : MS(150))); hv(o, k, 0.95); }},
+  {n: 'hup', c: 'c', ic: '🏙️', h: '집값 폭등', st: ['"지금 안 사면 영영 못 산다"는 말이 돌면서 집값이 하늘을 찔러요.', '신도시 개발 소식에 온 동네 집값이 들썩여요.'],
+    d: () => '집이 있는 사람은 집값이 18% 올라요. 집이 없는 어른은 월세가 올라서 월세의 30%를 한 번 더 내요.',
+    fx(o, k) { if (o.house) hv(o, k, 1.18); else if (wAdult(o)) k.add(-wPct(rentOf(o), 0.3)); }},
+  {n: 'hdn', c: 'd', ic: '🏚️', h: '집값 폭락', st: ['거품이 꺼지면서 집값이 와르르 무너졌어요.', '매물은 쏟아지는데 사려는 사람이 없어 집값이 곤두박질쳐요.'],
+    d: () => '집이 있는 사람은 집값이 15% 내려요. 집이 없는 어른은 월세가 내려서 월세의 25%를 돌려받아요.',
+    fx(o, k) { if (o.house) hv(o, k, 0.85); else if (wAdult(o)) k.add(wPct(rentOf(o), 0.25)); }},
+  {n: 'rup', c: 'e', ic: '🏦', h: '금리 인상', st: ['중앙은행이 기준금리를 한꺼번에 크게 올렸어요.', '물가를 잡겠다며 금리가 껑충 뛰었어요.'],
+    d: () => `빚이 있는 사람은 이자가 빚의 8%만큼 더 붙어요. 빚이 없고 현금이 ${fmt(200)} 이상이면 예금 이자를 3%(최대 ${fmt(500)}) 받아요. 집값은 3% 내려요.`,
+    fx(o, k) { if (!wAdult(o)) return; if (o.debt > 0) k.add(-wPct(o.debt, 0.08)); else if (o.cash >= 200) k.add(Math.min(500, wPct(o.cash, 0.03))); hv(o, k, 0.97); }},
+  {n: 'rdn', c: 'f', ic: '💳', h: '금리 인하', st: ['중앙은행이 기준금리를 파격적으로 내렸어요.', '경기를 살리겠다며 금리가 바닥까지 내려갔어요.'],
+    d: () => `빚이 있는 사람은 빚이 6% 줄어요. 빚이 없는 어른은 소비 쿠폰으로 ${fmt(MS(100))}을 받아요. 집값은 3% 올라요.`,
+    fx(o, k) { if (!wAdult(o)) return; if (o.debt > 0) { const d = Math.min(o.debt, wPct(o.debt, 0.06)); o.debt -= d; k.res.push(`${o.name} 빚 -${fmt(d)}`); } else k.add(MS(100)); hv(o, k, 1.03); }},
+  {n: 'pan', c: 'g', ic: '😷', h: '팬데믹', st: ['새로운 전염병이 빠르게 퍼지면서 마스크가 동났어요.', '온 나라가 방역 비상에 들어갔어요.'],
+    mk: ps => { const v = ps.filter(o => !o.finished).map(o => o.pr[0]).sort((a, b) => a - b); return '~pan:' + (v.length ? v[Math.floor(v.length / 2)] : 0); },
+    d: a => `체력이 ${a} 미만인 사람은 체력이 1 떨어지고, 어른이면 병원비로 ${fmt(MS(500))}을 내요. 나머지 어른은 건강 관리 덕에 보험 환급금 ${fmt(MS(150))}을 받아요.`,
+    fx(o, k, a) {
+      if (o.pr[0] < (+a || 0)) { const d = addStat(o, 0, -1, true); if (d) k.res.push(`${o.name} 체력 ${d}`); if (wAdult(o)) k.add(-MS(500)); }
+      else if (wAdult(o)) k.add(MS(150));
+    }},
+  {n: 'dis', c: 'h', ic: '🌀', h: '태풍·폭우 피해', st: ['큰 태풍이 지나가면서 곳곳이 물에 잠겼어요.', '기록적인 폭우로 지붕이 새고 길이 끊겼어요.'],
+    d: () => '집이 있는 사람은 수리비를 내요(싼 집일수록 피해가 커요). 집이 없는 어른은 임시 숙소비로 월세의 15%를 내요.',
+    fx(o, k) {
+      if (o.house) k.add(-wPct(o.house.value, [0.08, 0.06, 0.04, 0.03, 0.03, 0.02, 0.01, 0.01][houseTier(o)] || 0.03));
+      else if (wAdult(o)) k.add(-wPct(rentOf(o), 0.15));
+    }},
+  {n: 'wc', c: 'i', ic: '⚽', h: '월드컵 열풍', st: ['온 나라가 응원전에 빠졌어요. 새벽에도 거리마다 함성이 터져요.', '결승 진출! 광장마다 붉은 물결이 일렁여요.'],
+    d: () => `모두 유머와 성격이 올라요. 어른들은 치킨·맥주 값으로 ${fmt(MS(100))}쯤 써요.`,
+    fx(o, k) { k.stat(5, '유머'); k.stat(4, '성격'); if (wAdult(o)) k.add(-MS(100)); }},
+  {n: 'lot', c: 'j', ic: '🎟️', h: '복권 열풍', st: ['역대급 이월 상금에 복권 가게마다 줄이 길어요.', '"이번 주는 내 차례"라며 모두 복권을 샀어요.'],
+    mk: ps => { const w = ps.filter(o => !o.finished && wAdult(o)); return w.length ? '~lot:' + String(pickOne(w).id).slice(0, 8) : null; },
+    d: () => `어른은 모두 복권을 한 장씩 사서 ${fmt(MS(100))}을 쓰고, 그중 한 명이 1등에 당첨돼 ${fmt(LOT_PRIZE)}을 받아요.`,
+    fx(o, k, a) { if (!wAdult(o)) return; if (String(o.id) === a) { k.res.push(`${o.name} 복권 1등 당첨!`); k.add(LOT_PRIZE); } else k.add(-MS(100)); }},
+  {n: 'sup', c: 'k', ic: '🧧', h: '재난지원금', st: ['정부가 전 국민에게 지원금을 지급하기로 했어요.', '나라 곳간을 열어 긴급 지원금이 풀렸어요.'],
+    d: () => `어른은 ${fmt(MS(400))}을 받고, 일하지 않거나 연봉이 낮은 사람은 두 배를 받아요. 아이가 있으면 한 명당 ${fmt(MS(200))}을 더 받아요.`,
+    fx(o, k) { if (!wAdult(o)) return; const low = !k.works || k.sal <= LOWSAL; k.add(MS(400) * (low ? 2 : 1) + MS(200) * (o.kids || 0)); }},
+  {n: 'ai', c: 'l', ic: '🤖', h: 'AI 혁명', st: ['사람처럼 일하는 AI가 등장해 직장마다 난리가 났어요.', '하루가 다르게 똑똑해지는 AI 때문에 모두 공부를 시작했어요.'],
+    d: () => `모두 지능이 올라요. 대학을 나온 직장인은 AI 덕분에 연봉의 10%를 성과급으로 받고, 대학을 나오지 않은 직장인은 재교육비로 ${fmt(MS(200))}을 내요.`,
+    fx(o, k) { k.stat(2, '지능'); if (!k.works) return; if (o.degree) k.add(Math.max(MS(400), wPct(k.sal, 0.1))); else k.add(-MS(200)); }},
+  {n: 'tax', c: 'm', ic: '🧾', h: '부유세 신설', st: ['"부의 쏠림을 막겠다"며 새 세금이 만들어졌어요.', '국회가 밤샘 토론 끝에 부유세 법안을 통과시켰어요.'],
+    d: () => `현금이 ${fmt(2000)} 이상인 사람은 현금의 5%(최대 ${fmt(1500)})를 세금으로 내요. 나머지 어른은 복지 환급금 ${fmt(MS(200))}을 받아요.`,
+    fx(o, k) { if (!wAdult(o)) return; if (o.cash >= 2000) k.add(-Math.min(1500, wPct(o.cash, 0.05))); else k.add(MS(200)); }},
+  {n: 'fest', c: 'n', ic: '🎪', h: '전국 문화 축제', st: ['전국 곳곳에서 공연과 전시가 쉴 새 없이 열려요.', '거리마다 버스킹과 불꽃놀이가 이어지는 축제 기간이에요.'],
+    d: () => `모두 센스와 외모가 올라요. 어른들은 입장권과 간식으로 ${fmt(MS(100))}쯤 써요.`,
+    fx(o, k) { k.stat(1, '센스'); k.stat(3, '외모'); if (wAdult(o)) k.add(-MS(100)); }},
+  {n: 'fit', c: 'o', ic: '🏃', h: '건강 달리기 열풍', st: ['새벽마다 강변이 달리는 사람들로 가득 차요.', '운동 챌린지가 유행하면서 모두 운동화 끈을 조여 맸어요.'],
+    d: () => `모두 체력이 올라요. 어른들은 병원 갈 일이 줄어 ${fmt(MS(200))}을 아껴요.`,
+    fx(o, k) { k.stat(0, '체력'); if (wAdult(o)) k.add(MS(200)); }}
+];
+function worldOn(rule, o, k){
+  const sp = rule.slice(1).split(':'), e = WORLD.find(w => w.n === sp[0]);
+  if (!e) return;
+  if (!o.finished) e.fx(o, k, sp[1]);
+  o.wk = (o.wk || '') + e.c;   // 일어난 사건을 모두의 기록에 남겨요 (끝난 사람도 같이 올려서 횟수가 어긋나지 않게)
+}
+async function worldEvent(p){
+  const seen = worldSeen(), n = worldCount() + 1;
+  const opts = WORLD.filter(e => seen.indexOf(e.c) < 0).map(e => ({e, rule: e.mk ? e.mk(G.players) : '~' + e.n})).filter(x => x.rule);
+  if (!opts.length) return false;
+  const {e, rule} = pickOne(opts), arg = rule.split(':')[1];
+  const res = applyLaw(rule);
+  render();
+  const sgn = x => /^빚 -/.test(x) ? 1 : /-\d/.test(x) ? -1 : /\+\d|당첨/.test(x) ? 1 : 0;   // 빚이 줄면 좋은 일, 돈·집값·능력치가 줄면 나쁜 일
+  const lines = G.players.filter(o => !o.finished).map(o => { const pre = o.name + ' ', t = res.filter(r => r.indexOf(pre) === 0).map(r => r.slice(pre.length)), sg = t.reduce((a, x) => a + sgn(x), 0); return {t: `${o.name}님 · ${t.length ? t.join(', ') : '영향 없음'}`, k: sg > 0 ? 'pos' : sg < 0 ? 'neg' : ''}; });
+  log(`${e.ic} ${e.h} · 모든 플레이어에게 영향이 있었어요`);
+  broadcast(`${e.ic} ${e.h}! ${e.d(arg).split('. ')[0].replace(/[.]$/, '')}`, 4200);
+  await ok(`${e.ic} ${e.h}!`, `${pickOne(e.st)} ${e.d(arg)} (이번 게임 ${n}/${WORLD_MAX}번째 세계 사건)`, lines.slice(0, 8));
+  return true;
+}
 async function turnTick(p){
   p.tn = (p.tn || 0) + 1;
   if (p.tn % PAY_EVERY === 0) await payday(p);
@@ -4473,6 +4563,7 @@ const RULES = '<div class="rules">' +
   '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 대학이 필요 없는 직업은 승진을 <b>최대 3번</b>까지 할 수 있지만, 3번째 승진은 기회도 드물고 성공 확률도 매우 낮아요. 연애는 고등학교부터 가능해요.</li>' +
   '<li><b>직업 시너지</b>: 취업한 사람이 사건 칸에 멈췄을 때 다른 플레이어 중에 짝이 되는 직업이 있으면 25% 확률로 두 사람이 함께 돈을 버는 특별 이벤트가 나와요. 예를 들면 어부와 밀수왕이 비밀 항로로 거래하거나, 가수와 작곡가가 히트곡을 내거나, 스트리머와 가수가 합동 방송을 해요. 어둠의 직업과 일반 직업이 엮이는 수상한 조합도 많아요. 경찰관이 소매치기에게서 정보를 사거나, 변호사가 조직 보스의 법률 방패가 되거나, 파일럿이 밀수왕의 화물을 나르는 식이에요. 두 사람 모두 자기 연봉에 비례해서 돈을 받고, 손해 보는 사람은 없어요.</li>' +
   '<li><b>전쟁</b>: 취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 ' + WAR_STR + ' 이상인 직장인은 ' + WAR_TURNS + '턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요. 군인으로 있는 동안은 승진, 직업 시너지, 정치 활동, 불법 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 은퇴가 가까운 사람은 징집되지 않아요. 전쟁은 한 게임에 최대 ' + WAR_WARS + '번까지만 일어나고, 한 사람이 징집되는 것도 최대 ' + WAR_MAX + '번이에요.</li>' +
+  '<li><b>세계 사건</b>: 취업한 사람이 사건 칸에 멈추면 가끔(' + Math.round(WORLD_P * 100) + '%) 모든 플레이어에게 영향을 주는 사건이 일어나요. 경제 호황·불황, 집값 폭등·폭락, 금리 인상·인하, 팬데믹, 태풍·폭우 피해, 복권 열풍, 재난지원금, AI 혁명, 부유세, 월드컵·문화 축제·달리기 열풍 같은 ' + WORLD.length + '가지가 있어요. 집이 있는지, 빚이 있는지, 일을 하는지, 체력이 어떤지에 따라 이득을 보는 사람과 손해를 보는 사람이 갈려요. 한 게임에 최대 ' + WORLD_MAX + '번까지, 같은 사건은 한 번만 일어나요.</li>' +
   '<li><b>쿠데타</b>: 장교가 있고 다른 플레이어 중에 대통령이 있으면, 장교가 사건 칸에 멈췄을 때 가끔(' + Math.round(COUP_P * 100) + '%) 쿠데타를 일으킬 기회가 나와요. 룰렛에서 소위 3 · 소령 4 · 대령 5 이하가 나오면 성공해서 장교가 대통령이 되고, 원래 대통령은 쫓겨나 새 직업을 골라요. 실패하면 군에서 쫓겨나 직업을 새로 구해야 해요. 전쟁 중인 군인은 쿠데타를 일으킬 수 없어요.</li>' +
   '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 단 <b>마약왕은 예외</b>라서, 대신 걸릴 확률이 40%에서 시작해 일을 벌일 때마다 10%p씩 올라가요(최대 90%). 붙잡히면 다시 40%에서 시작해요. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 ' + PRES_TURNS + '턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
