@@ -4528,6 +4528,11 @@ async function hostStart(){
   const cols = resolveColors(seats);
   const players = seats.map((q, i) => makePlayer(i, q.uid, q.name || '플레이어', cols[i], q.sex, q.hr, q.ac, q.ot));
   const g = newGame(players);
+  g.dr = null;   // 온라인은 모두 동시에 진행하니 시작 순서 카드 뽑기가 필요 없어요 · 목록 순서만 무작위로 섞고(동시에 은퇴할 때의 순위 등) 바로 1라운드를 시작해요
+  g.players = shuffle(g.players.slice());
+  g.log = ['모두 유아로 태어났어요. 룰렛을 돌려 시작해요.'];
+  g.rd = {n: 1, ph: 'roll', rl: {}, dn: {}, q: {}, b: {}};
+  g.tid++;
   minGid = 0; ROOM.status = 'playing'; ROOM.g = g; applyRoom();
   setPres({pl: 1});
   sendState();
