@@ -3270,7 +3270,7 @@ async function doTurn(){
 const RD_ABSENT_MS = 8000;
 let rdsS = null, rdLastSum = null, rdEvs = {}, rdPrevPe = null;
 let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
-let RDS_LOCK = 15000, rdsLockUntil = 0, rdsLockN = 0, rdsTickT = 0, rdsTickLast = -1;   // 라운드 정리 카드가 뜨면 읽고 채팅할 시간을 주려고 15초 동안 룰렛 버튼을 막아요
+let RDS_LOCK = 7000, rdsLockUntil = 0, rdsLockN = 0, rdsTickT = 0, rdsTickLast = -1;   // 라운드 정리 카드가 뜨면 읽고 채팅할 시간을 주려고 7초 동안 룰렛 버튼을 막아요
 const myP = () => { if (!G || MODE !== 'online') return null; const i = G.players.findIndex(p => p.uid === myUid); return i >= 0 ? G.players[i] : null; };
 function rdNewRound(n, ps){
   const rd = {n, ph: 'roll', rl: {}, dn: {}, q: {}, b: {}};
@@ -4518,7 +4518,7 @@ const RULES = '<div class="rules">' +
   '<h3>🎯 목표</h3><ul>' +
   '<li>유아에서 시작해 <b>300칸</b>을 지나 은퇴, 결승선까지! 끝났을 때 <b>점수가 가장 높은 사람</b>이 승리해요.</li>' +
   '<li>룰렛(1~10)으로 이동해요. <b>금색 칸</b>(입학·졸업·취업·은퇴)은 지나치지 않고 꼭 멈춰요.</li>' +
-  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 모두 돌리면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠서 모두의 룰렛 숫자와 사건을 한꺼번에 보여 줘요. 정리창을 읽고 채팅할 시간을 주려고 <b>15초 동안은 룰렛을 돌릴 수 없어요</b> (닫기를 누르면 채팅할 수 있어요). 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
+  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 모두 돌리면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠서 모두의 룰렛 숫자와 사건을 한꺼번에 보여 줘요. 정리창을 읽고 채팅할 시간을 주려고 <b>7초 동안은 룰렛을 돌릴 수 없어요</b> (닫기를 누르면 채팅할 수 있어요). 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
   '<h3>⏱ 졸업 전 제한</h3><ul>' +
   '<li>금색 칸까지 정해진 턴 안에 도착해야 해요. 초등 2 · 중 3 · 고 5 · 졸업 5턴.</li>' +
   '<li>일찍 도착하면 남은 턴마다 사건이 자동 발생하고 보너스(능력치 2개 랜덤 상승)를 받아요. 늦으면 강제 이동해요.</li></ul>' +
