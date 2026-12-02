@@ -3371,6 +3371,7 @@ async function doTurn(fixed){   // fixed: 확정권으로 고른 칸수 (버튼 
    내 말·내 돈 같은 내 정보는 내 화면이 정하고, 방장이 모두의 정보를 합쳐서 전체 상태를 보내요.
    다른 사람에게 돈이 오가는 사건은 '효과 목록'으로 모아 두었다가 라운드가 끝날 때 방장이 한꺼번에 적용해요. */
 const RD_ABSENT_MS = 8000;
+const RD_START_MS = 1200;   // 모두 룰렛을 돌린 뒤 각자 진행을 시작하기까지 (예전엔 3.3초)
 let rdsS = null, rdLastSum = null, rdEvs = {}, rdPrevPe = null;
 let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
 let RDS_LOCK = 7000, rdsLockUntil = 0, rdsLockN = 0, rdsTickT = 0, rdsTickLast = -1;   // 라운드 정리 카드가 뜨면 읽고 채팅할 시간을 주려고 7초 동안 룰렛 버튼을 막아요
@@ -3539,8 +3540,8 @@ function rdSync(){
   if (rd.ph === 'play' && rdsS) rdsClose();   // 룰렛 결과가 나오면 정리 카드는 닫아요
   if (rdsS) rdsFoot();
   if (rd.ph === 'play' && !rdMine.shown) {
-    rdMine.shown = true;   // 룰렛 결과 팝업은 없애서 숫자는 라운드 정리 카드에서 봐요. 시작 전 잠깐 기다리는 시간은 그대로예요
-    clearTimeout(rdWinT); rdWinT = setTimeout(rdBeginPlay, RM ? 200 : 3300);
+    rdMine.shown = true;   // 룰렛 결과 팝업은 없애서 숫자는 라운드 정리 카드에서 봐요. 팝업이 없으니 시작 전 빈 대기는 룰렛 바퀴가 멈출 만큼(1.2초)만 둬요
+    clearTimeout(rdWinT); rdWinT = setTimeout(rdBeginPlay, RM ? 200 : RD_START_MS);
   }
 }
 function rdSendRoll(){
