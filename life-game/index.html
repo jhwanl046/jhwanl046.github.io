@@ -667,14 +667,14 @@ const LEGEND = [
   ['J','입학·졸업·취업·은퇴','금색 칸은 반드시 멈춰요 (🏫 입학 · 🎓 졸업 · 💼 취업 · 🏖️ 은퇴)'],
   ['G','결승','은퇴 뒤 노후 2줄을 지나 도착하면 끝나요']
 ];
-const JOBS = [['카페 바리스타',2800],['택배 기사',3200],['미용사',3300],['제빵사',3400],['요리사',3500],['영업사원',3600],['버스 기사',3800],['정비사',3900],['경찰관',4000],['전기 기술자',4200],['소방관',4300],['교사',4000,1],['간호사',4200,1],['디자이너',4200,1],['기자',4400,1],['연구원',4800,1],['건축가',5000,1],['개발자',5400,1],['소프트웨어 엔지니어',5800,1,2],['AI 엔지니어',6400,1,2],['회계사',5400,1],['약사',5600,1],['수의사',5800,1],['변호사',6000,1],['파일럿',6500,1],['치과의사',7000,1],['의사',7500,1],['가수',2400,0,1],['배우',2300,0,1],['운동선수',2600,0,0],['화가',2000,0,1],['웹툰 작가',2400,0,1],['작곡가',2200,0,1],['개그맨',2100,0,5],['국회의원',6500,1,2],['축구선수',2600,0,0],['야구선수',2500,0,0],['농구선수',2700,0,0],['교수',6200,2,2],['프리랜서 일러스트레이터',2300,0,1],['부사관',3500,0,0],['장교',4800,1,0],['농부',3000,0,0],['헬스 트레이너',3300,0,0],['용접공',4100,0,0],['공무원',4200,1],['인터넷 방송 스트리머',2500,0,5],['어부',3100,0,0],['판사',7200,1,2]];
+const JOBS = [['카페 바리스타',2800],['택배 기사',3200],['미용사',3300],['제빵사',3400],['요리사',3500],['영업사원',3600],['버스 기사',3800],['정비사',3900],['경찰관',4000],['전기 기술자',4200],['소방관',4300],['교사',4000,1],['간호사',4200,1],['디자이너',4200,1],['기자',4400,1],['연구원',4800,1],['건축가',5000,1],['개발자',5400,1],['소프트웨어 엔지니어',5800,1,2],['AI 엔지니어',6400,1,2],['회계사',5400,1],['약사',5600,1],['수의사',5800,1],['변호사',6000,1],['파일럿',6500,1],['치과의사',7000,1],['의사',7500,1],['가수',2400,0,1],['배우',2300,0,1],['운동선수',2600,0,0],['화가',2000,0,1],['웹툰 작가',2400,0,1],['작곡가',2200,0,1],['개그맨',2100,0,5],['국회의원',6500,1,2],['축구선수',2600,0,0],['야구선수',2500,0,0],['농구선수',2700,0,0],['교수',6200,2,2],['프리랜서 일러스트레이터',2300,0,1],['부사관',3500,0,0],['장교',4800,1,0],['농부',3000,0,0],['헬스 트레이너',3300,0,0],['용접공',4100,0,0],['공무원',4200,1],['인터넷 방송 스트리머',0,0,5],['어부',3100,0,0],['판사',7200,1,2]];
 const ARTS = new Set(['프리랜서 일러스트레이터','가수','배우','운동선수','축구선수','야구선수','농구선수','화가','웹툰 작가','작곡가','코미디언','개그맨','인터넷 방송 스트리머']);
 const TRACKS = {'가수':[['신인 가수',2400],['국내 스타',5500],['월드 스타',9000]],'배우':[['신인 배우',2300],['주연 배우',5500],['월드 스타 배우',9500]],'운동선수':[['신인 선수',2600],['국가대표',5500],['올림픽 메달리스트',9500]],'화가':[['신진 작가',2000],['유명 작가',5200],['세계적 거장',9000]],'웹툰 작가':[['연재 작가',2400],['인기 작가',5500],['국민 작가',9000]],'작곡가':[['신인 작곡가',2200],['히트곡 작곡가',5200],['전설의 작곡가',9000]],'코미디언':[['신인 개그맨',2100],['국민 MC',5200],['대표 MC',8800]],'개그맨':[['신인 개그맨',2100],['국민 MC',5200],['대표 MC',8800]],'축구선수':[['신인 축구선수',2500],['프로 주전',5500],['월드컵 스타',9500]],'야구선수':[['신인 야구선수',2400],['프로 에이스',5500],['메이저리거',9800]],'농구선수':[['신인 농구선수',2600],['프로 올스타',5600],['NBA 스타',9800]],'프리랜서 일러스트레이터':[['신인 일러스트레이터',2300],['인기 일러스트레이터',5200],['베스트셀러 작가',8800]],'부사관':[['하사',3500],['상사',4600],['원사',5800]],'장교':[['소위',4800],['소령',6400],['대령',8500]],'교수':[['조교수',6200],['부교수',7600],['정교수',9500]],'국회의원':[['국회의원',6500],['당 대표',8500],['대통령',12000]],'인터넷 방송 스트리머':[['신입 스트리머',2500],['인기 스트리머',5500],['메가 스트리머',9200]]};
 /* 직업마다 필요한 최소 능력치: 체력0 센스1 지능2 외모3 성격4 유머5 · 조건을 모두 채운 직업만 지원 목록에 나와요 */
 const JOBREQ = {
   '카페 바리스타':{}, '택배 기사':{0:4}, '미용사':{1:4,3:3}, '제빵사':{1:4}, '요리사':{1:4,0:3}, '영업사원':{4:4,5:3}, '버스 기사':{0:4,4:3}, '정비사':{0:4,2:3}, '경찰관':{0:6,4:4}, '전기 기술자':{2:4,0:4}, '소방관':{0:7,4:4},
   '교사':{4:5,2:4}, '간호사':{4:5,0:4}, '디자이너':{1:6,3:3}, '기자':{2:5,5:3}, '연구원':{2:7}, '건축가':{2:5,1:5}, '개발자':{2:6}, '소프트웨어 엔지니어':{2:7,1:4}, 'AI 엔지니어':{2:9,1:5}, '회계사':{2:7}, '약사':{2:6,4:4}, '수의사':{2:6,4:5}, '변호사':{2:8,4:4}, '파일럿':{0:7,2:6}, '치과의사':{2:8,1:5}, '의사':{2:9,4:5},
-  '가수':{1:5,3:5}, '배우':{3:7,1:4}, '운동선수':{0:8}, '화가':{1:7}, '웹툰 작가':{1:6,2:3}, '작곡가':{1:7}, '개그맨':{5:7}, '국회의원':{4:6,5:5,2:6}, '축구선수':{0:8,1:3}, '야구선수':{0:7,1:4}, '농구선수':{0:8,3:3}, '교수':{2:10,4:4}, '프리랜서 일러스트레이터':{1:6}, '부사관':{0:5}, '장교':{0:5,2:5,4:5}, '농부':{0:5}, '헬스 트레이너':{0:6,3:4}, '용접공':{0:5,1:4}, '공무원':{2:5,4:4}, '인터넷 방송 스트리머':{5:6,1:4}, '어부':{0:5}, '판사':{2:9,4:6}
+  '가수':{1:5,3:5}, '배우':{3:7,1:4}, '운동선수':{0:8}, '화가':{1:7}, '웹툰 작가':{1:6,2:3}, '작곡가':{1:7}, '개그맨':{5:7}, '국회의원':{4:6,5:5,2:6}, '축구선수':{0:8,1:3}, '야구선수':{0:7,1:4}, '농구선수':{0:8,3:3}, '교수':{2:10,4:4}, '프리랜서 일러스트레이터':{1:6}, '부사관':{0:5}, '장교':{0:5,2:5,4:5}, '농부':{0:5}, '헬스 트레이너':{0:6,3:4}, '용접공':{0:5,1:4}, '공무원':{2:5,4:4}, '인터넷 방송 스트리머':{}, '어부':{0:5}, '판사':{2:9,4:6}
 };
 const reqText = j => { const r = JOBREQ[j[0]] || {}, ks = Object.keys(r); return ks.length ? ks.map(i => PN[i] + ' ' + r[i]).join(' · ') : '조건 없음'; };
 const jobOk = (p, j) => !(p.cr > 0 && NOREC.has(j[0])) && Object.entries(JOBREQ[j[0]] || {}).every(([i, v]) => (p.pr[i] || 0) >= v);
@@ -1101,7 +1101,27 @@ const STAT_MAX = 999;
 const statCap = p => p.pos < 64 ? 30 : p.pos < JOB_STOP ? 50 : STAT_MAX;   // 고등학교까지 30 · 취업 전까지 50 · 이후 최대 999
 /* 뒤로 갈수록 능력치가 한 번에 더 많이 올라요: 30칸부터 ×2, 90칸부터 ×3, 150칸부터 ×4, 210칸부터 ×5, 270칸부터 ×6 */
 const statMul = p => Math.max(1, Math.round(1 + p.pos / 60));
-function addStat(p, i, d, raw){ if (d > 0 && !raw) d *= statMul(p); const before = p.pr[i]; p.pr[i] = clamp(before + d, 0, Math.max(before, statCap(p))); return p.pr[i] - before; }
+function addStat(p, i, d, raw){ if (d > 0 && !raw) d *= statMul(p); const before = p.pr[i]; p.pr[i] = clamp(before + d, 0, Math.max(before, statCap(p))); if (p.job === STREAMER && p.pr[i] !== before) syncSal(p); return p.pr[i] - before; }
+/* ---------- 🎥 인터넷 방송 스트리머 ----------
+   필요 능력치가 없고 기본 연봉은 0이에요. 대신 연봉이 6개 능력치로 정해져서, 능력치가 오르면 연봉도 오르고 내리면 따라 내려가요.
+   연봉 = 능력치×비중(STREAM_W)의 합 × STREAM_K × 계급 배율(STREAM_RANK) + sa (사건으로 오른 만큼)
+   능력치가 바뀔 때(addStat) · 취업·승진할 때 · 월급날에 다시 계산해요. TRACKS 의 스트리머 금액은 이제 쓰지 않고 계급 이름만 써요. */
+const STREAMER = '인터넷 방송 스트리머';
+const STREAM_W = [0.5, 1.3, 0.5, 1.3, 0.8, 1.6];   // 체력 센스 지능 외모 성격 유머 (합 6) · 방송은 센스·외모·유머가 특히 잘 먹혀요
+const STREAM_K = 30, STREAM_RANK = [1, 1.6, 2.4, 3.4], STREAM_CAP = 20000, STREAM_REF = 2500;   // STREAM_REF: 면접 난이도·자녀 용돈처럼 기준 연봉이 필요한 곳에서만 써요
+const jobRef = j => j[0] === STREAMER ? STREAM_REF : j[1];
+const streamSal = (p, rk, fresh) => {   // fresh: 사건으로 오른 만큼(sa)은 빼고 능력치로만 계산 (직업을 고르기 전에 미리 보여 줄 때)
+  const w = PN.reduce((t, _, i) => t + STREAM_W[i] * Math.max(0, (p.pr && p.pr[i]) || 0), 0), r = STREAM_RANK[clamp(rk == null ? (p.rank || 0) : rk, 0, 3)];
+  return Math.max(0, Math.min(STREAM_CAP, Math.round(STREAM_K * w * r / 10) * 10) + (fresh ? 0 : (p.sa || 0)));
+};
+function syncSal(p){   // 스트리머의 연봉을 지금 능력치·계급에 맞게 다시 계산해요 (군 복무 중이면 원래 연봉 ws 와 2배 급여를 같이 맞춰요)
+  if (!p || p.job !== STREAMER) return false;
+  const v = streamSal(p);
+  if (p.wr > 0) { p.ws = v; p.salary = v * 2; } else p.salary = v;
+  return true;
+}
+const salFx = (p, s0) => p.job === STREAMER && p.salary !== s0 ? [fxm('연봉 ' + fmtD(p.salary - s0) + ' (능력치 반영)', p.salary - s0)] : [];
+const ptStreamSal = pt => Math.round((STREAM_W[3] * pt[2] + STREAM_W[4] * pt[3] + STREAM_W[5] * pt[4]) * 120 / 10) * 10;   // 상대가 스트리머면 외모·성격·유머로 정해요
 function addCash(p, n){ p.cash += n; if (p.cash < 0) { if (p.pos >= CAREER_STOP) p.debt += -p.cash; p.cash = 0; } }
 function log(msg){
   G.log.unshift(msg); if (G.log.length > 40) G.log.length = 40;
@@ -1214,9 +1234,9 @@ function lookSvg(sex, ci, hr, ac, sz, ot){
 }
 const lookOpts = (names, sel) => names.map((n, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`).join('');
 const TK_N = 3;   // 한 판에 플레이어마다 받는 확정권 수
-const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp','jf','cr','dv','hs','wr','ws','wn','wc','dp','wk','tk'];
+const PKEYS = ['id','pr','rank','sex','uid','name','color','pos','cash','debt','job','salary','spouse','kids','ka','kb','house','grade','love','pt','retired','finished','mDone','hDone','retireRank','degree','skip','done','tn','gi','sc','gr','rt','kl','hr','ac','ot','pn','fp','jf','cr','dv','hs','wr','ws','wn','wc','dp','wk','tk','sa'];
 const PALWAYS = new Set(['id','name','color','pos','cash','pr','sex']);
-const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false, jf: 0, cr: 0, dv: {}, hs: 0, wr: 0, ws: 0, wn: 0, wc: 0, dp: 0, wk: '', tk: TK_N});
+const pdef = () => ({rank: 0, uid: null, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, rt: -1, hr: 0, ac: 0, ot: 0, pn: 0, fp: false, jf: 0, cr: 0, dv: {}, hs: 0, wr: 0, ws: 0, wn: 0, wc: 0, dp: 0, wk: '', tk: TK_N, sa: 0});
 function packG(g){
   const o = Object.assign({}, g, {pk: 1});
   const df = pdef();
@@ -1674,13 +1694,14 @@ function cardOk(c, p){
 }
 /* 능력치 무작위 상승: 상한에 닿지 않은 능력치 중에서 n번 뽑아 +1씩 올려요. */
 function randStats(p, n){
-  const fx = [];
+  const fx = [], sal0 = p.salary;
   for (let k = 0; k < n; k++) {
     const cap = statCap(p), ok = PN.map((_, i) => i).filter(i => p.pr[i] < cap);
     if (!ok.length) { fx.push(fxm('능력치 한계', 0)); break; }
     const i = pickOne(ok), a = addStat(p, i, 1);
     fx.push(fxm(`${PN[i]} +${a} (무작위)`, a));
   }
+  fx.push(...salFx(p, sal0));
   return fx;
 }
 const fxT = fx => fx.map(f => f.t).join(', ');
@@ -1697,11 +1718,13 @@ function applyCard(p, c, opt){
     const bd = scOf(p) * (stageOf(p.pos) === 'adult' ? 1 : 1) ; G.players.forEach(o => { if (o !== p) { rdCash(o, -bd); tot += bd; } });
     addCash(p, tot); fx.push(fxm(fmtD(tot), tot));
   }
+  const salS0 = p.salary;
   if (c.s && !(opt && opt.noStat)) c.s.forEach((d, i) => { if (d) { const a = addStat(p, i, d); fx.push(a ? fxm(PN[i] + ' ' + (a > 0 ? '+' : '') + a, a) : fxm(PN[i] + ' 한계 (' + statCap(p) + '점)', 0)); } });
+  fx.push(...salFx(p, salS0));
   if (c.p && !(opt && opt.noStat) && !(c.s && c.s.some(d => d > 0))) fx.push(...randStats(p, Math.min(c.p, 2)));   // 예전 '추억' 사건은 능력치 무작위 상승으로 바뀌었어요
   if (c.g) { p.grade = Math.max(0, p.grade + c.g); fx.push(fxm('학업 ' + (c.g > 0 ? '+' : '') + c.g, c.g)); }
   if (c.skip) { p.skip += c.skip; fx.push(fxm('한 턴 쉬기', -1)); }
-  if (c.raise) { const sv = p.wr > 0 && p.ws > 0, d = Math.round((sv ? p.ws : p.salary) * c.raise / 10) * 10; if (sv) { p.ws += d; p.salary += d * 2; } else p.salary += d; const e = sv ? d * 2 : d; fx.push(fxm('연봉 ' + fmtD(e), e)); }   // 군인으로 복무 중이면 원래 연봉이 오르고, 군인 급여도 그만큼(2배) 올라요
+  if (c.raise) { const sv = p.wr > 0 && p.ws > 0, d = Math.round((sv ? p.ws : p.salary) * c.raise / 10) * 10; if (sv) { p.ws += d; p.salary += d * 2; } else p.salary += d; if (p.job === STREAMER) { p.sa = (p.sa || 0) + d; syncSal(p); } const e = sv ? d * 2 : d; fx.push(fxm('연봉 ' + fmtD(e), e)); }   // 군인으로 복무 중이면 원래 연봉이 오르고, 군인 급여도 그만큼(2배) 올라요
   if (c.houseMult && p.house) {
     const nv = Math.round(p.house.value * c.houseMult);
     fx.push(fxm(`집 시세 ${fmt(p.house.value)} → ${fmt(nv)}`, nv - p.house.value));
@@ -1722,7 +1745,7 @@ async function promoTile(p){
   if (r <= need) {
     p.rank = rk + 1;
     if (p.job === '국회의원' && p.rank === 2) p.pn = -1;   // 대통령 임기 시작 (당선된 턴은 세지 않아요)
-    const ns = tr ? Math.max(Math.round(p.salary * 1.15), tr[p.rank][1]) : Math.round(p.salary * (p.rank === 1 ? 1.3 : p.rank === 2 ? 1.35 : 1.5) / 10) * 10, d = ns - p.salary;
+    const ns = p.job === STREAMER ? streamSal(p) : tr ? Math.max(Math.round(p.salary * 1.15), tr[p.rank][1]) : Math.round(p.salary * (p.rank === 1 ? 1.3 : p.rank === 2 ? 1.35 : 1.5) / 10) * 10, d = ns - p.salary;
     p.salary = ns; render();
     const title = jobTitle(p), story = (tr && ND.TITLE_STORY[title]) ? pickOne(ND.TITLE_STORY[title]) : tr ? pickOne(ND.PROMO_OK) : pickOne(ND.GENERIC_UP[String(p.rank)]);
     log(`${p.name}님 승진 · ${title}`); broadcast(`${p.name}님이 ${title}이(가) 되었어요 · 연봉 ${fmtD(d)}`, 3200);
@@ -1784,7 +1807,7 @@ function applyLaw(rule){
     else if (rule === 'tuition') { if (o.degree && o.debt > 0) { const d = Math.min(MS(500), o.debt); o.debt -= d; res.push(`${o.name} 빚 -${fmt(d)}`); } }
     else if (rule === 'taxcut') { if (honest(o)) add(MS(300)); }
     else if (rule === 'eitc') { if (works && sal <= LOWSAL) add(MS(400)); }
-    else if (rule === 'minwage') { if (works && sal <= LOWSAL) { if (o.wr > 0 && o.ws > 0) { o.ws += 200; o.salary += 400; } else o.salary += 200; res.push(`${o.name} 연봉 +200만원`); } }
+    else if (rule === 'minwage') { if (works && sal <= LOWSAL) { if (o.wr > 0 && o.ws > 0) { o.ws += 200; o.salary += 400; } else o.salary += 200; if (o.job === STREAMER) { o.sa = (o.sa || 0) + 200; syncSal(o); } res.push(`${o.name} 연봉 +200만원`); } }
     else if (rule === 'hightax') { if (works && sal >= HIGHSAL) add(-MS(500)); }
     else if (rule === 'rnd') { if (works && o.degree) add(MS(300)); }
     else if (rule === 'tech') { if (works && !o.degree) add(MS(300)); }
@@ -1838,7 +1861,7 @@ async function politicsEvent(p){
   await ok(`${law.h} 통과!`, `${law.t} ${res.length ? '' : '이번에는 해당하는 사람이 없어 조용히 지나갔어요.'}`, res.slice(0, 8).map(t => ({t, k: ''})));
 }
 /* 대통령 임기는 9턴이에요. 임기가 끝나면 대학 없이 갈 수 있는 직업 중 하나를 골라, 승진을 한 번 한 직급으로 은퇴할 때까지 일해요. */
-const r1Sal = j => TRACKS[j[0]] ? TRACKS[j[0]][1][1] : Math.round(j[1] * 1.3 / 10) * 10;
+const r1Sal = (j, p) => j[0] === STREAMER && p ? streamSal(p, 1, true) : TRACKS[j[0]] ? TRACKS[j[0]][1][1] : Math.round(j[1] * 1.3 / 10) * 10;
 const r1Name = j => TRACKS[j[0]] ? TRACKS[j[0]][1][0] : '수석 ' + j[0];
 async function presTick(p){
   if (!p || p.job !== '국회의원' || (p.rank || 0) < 2 || p.retired || p.wr > 0 || p.dp) return;
@@ -1849,14 +1872,14 @@ async function presRetire(p, dep){   // dep: 쿠데타로 쫓겨난 경우
   const taken = new Set(G.players.filter(o => o !== p && o.job).map(o => o.job));
   let pool = JOBS.filter(j => !j[2] && !taken.has(j[0]));   // 대학 학위가 필요 없는 직업, 다른 사람이 가진 직업은 빼요
   const elig = pool.filter(j => jobOk(p, j));
-  pool = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => r1Sal(b) - r1Sal(a));
+  pool = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => r1Sal(b, p) - r1Sal(a, p));
   if (!pool.length) pool = [PART_JOB];
   broadcast(dep ? `${p.name}님이 쿠데타로 대통령 자리에서 쫓겨났어요` : `${p.name}님의 대통령 임기가 끝났어요`, 2600); log(dep ? `${p.name}님이 쿠데타로 대통령 자리에서 쫓겨났어요.` : `${p.name}님의 대통령 임기(${PRES_TURNS}턴)가 끝났어요.`);
   const k = await ask({title: dep ? `${p.name}님, 쿠데타로 쫓겨났어요` : `${p.name}님, 대통령 임기가 끝났어요`, pend: '새 직업을 고르는',
     body: `${dep ? '군이 관저를 에워싸 대통령 자리에서 쫓겨났어요. 다행히 무사히 빠져나왔어요.' : PRES_TURNS + '턴의 임기를 마치고 물러났어요.'} 대학 없이 갈 수 있는 직업 중 하나를 골라요. 승진을 한 번 한 직급으로 시작하고, 은퇴할 때까지 이 직업을 유지해요. 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`,
-    buttons: pool.map((j, i) => ({label: r1Name(j), sub: `${j[0]} · 연봉 ${fmt(r1Sal(j))} · 필요 ${reqText(j)}`, value: i, primary: i === 0}))});
+    buttons: pool.map((j, i) => ({label: r1Name(j), sub: `${j[0]} · 연봉 ${fmt(r1Sal(j, p))} · 필요 ${reqText(j)}`, value: i, primary: i === 0}))});
   const j = pool[k] || pool[0];
-  p.job = j[0]; p.rank = 1; p.salary = r1Sal(j); p.pn = 0; p.fp = true; p.dp = 0; render();
+  p.job = j[0]; p.rank = 1; p.sa = 0; p.salary = r1Sal(j, p); p.pn = 0; p.fp = true; p.dp = 0; render();
   const title = jobTitle(p);
   log(dep ? `${p.name}님은 쿠데타로 쫓겨난 뒤 ${title}이(가) 되었어요.` : `${p.name}님은 대통령 임기를 마치고 ${title}이(가) 되었어요.`); broadcast(`${p.name}님이 전직 대통령으로서 ${title}이(가) 되었어요 · 연봉 ${fmt(p.salary)}`, 3200);
   await ok(`${title}이(가) 되었어요!`, `${dep ? '쿠데타로 물러난 뒤' : '대통령 임기를 마치고'} ${j[0]}의 길을 걷기로 했어요. 은퇴할 때까지 이 직업을 유지해요.`, [{t: '직업 ' + title, k: ''}, {t: '연봉 ' + fmt(p.salary), k: ''}]);
@@ -2305,7 +2328,9 @@ async function donateTile(p){
   const o = opts.find(x => x.k === k), l = o.l;
   addCash(p, -o.a);
   const fx = [fxm('기부 -' + fmt(o.a), -1)];
+  const salD0 = p.salary;
   l.s.forEach(([i, d]) => { const a = addStat(p, i, d); fx.push(a ? fxm(PN[i] + ' +' + a, a) : fxm(PN[i] + ' 한계 (' + statCap(p) + '점)', 0)); });
+  fx.push(...salFx(p, salD0));
   render();
   log(`${p.name}님이 ${sc.h}에 ${fmt(o.a)}을 기부했어요 · ${fxT(fx.slice(1))}`);
   broadcast(`${p.name}님이 ${sc.h}에 ${fmt(o.a)}을 기부했어요`, 2800);
@@ -2390,7 +2415,7 @@ const SYN = [
   [['조직 보스'], ['요리사', '제빵사'], '조직 회식', (a, b) => `${a}님이 큰 조직 회식을 ${b}님의 가게에 통째로 맡겼어요. 두둑한 음식값과 소개비가 오갔어요.`, .4, .4]
 ];
 const synHas = (def, job) => def.includes(job);
-const synAmt = (p, k) => clamp(Math.round((p.salary || 1000) * k / 10) * 10, 200, 5000);
+const synAmt = (p, k) => clamp(Math.round((p.job === STREAMER ? p.salary : (p.salary || 1000)) * k / 10) * 10, 200, 5000);   // 스트리머는 연봉이 능력치로 정해져서 0이어도 그대로(최소 200) 계산해요
 const synOn = o => !!o && !!o.job && !(o.wr > 0) && !o.retired && !o.finished && o.pos >= JOB_STOP && o.pos < RETIRE;
 function synMatches(p){
   const out = [];
@@ -2647,6 +2672,7 @@ async function turnTick(p){
   if (p.tn % HUNT_EVERY === 0 && !p.job) await jobHunt(p);
 }
 async function payday(p){
+  syncSal(p);
   const parts = []; let net = 0;
   net += p.salary * PM; parts.push((p.wr > 0 ? '군인 급여(2배) ' : isDark(p) ? '불법 수입 ' : `연봉 ${PM}년치 `) + fmtD(p.salary * PM));
   if (p.spouse) { const inc = Math.round((p.pt ? ptInfo(p.pt).salary / 2 : 1200) / 10) * 10; net += inc; parts.push(`맞벌이 +${inc}만원`); }
@@ -2828,7 +2854,7 @@ async function landOn(p){
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pct = x => Math.round(x * 100) + '%';
 const admitRate = (p, bonus = 0) => clamp(0.5 + Math.min(p.grade, 20) * 0.03 + bonus, 0.3, 0.95);
-const jobRate = (p, j) => { const k = j[3] === undefined ? -1 : j[3], arts = ARTS.has(j[0]), pol = j[0] === '국회의원'; return clamp(0.92 - (j[1] - 2500) / 7000 + Math.min(p.grade, 20) * 0.01 + (p.degree ? 0.05 : 0) + (p.gr || 0) * 0.04 - (arts ? 0.3 : 0) - (pol ? 0.15 : 0) - crPen(p) * 0.08 + (k >= 0 ? (p.pr[k] - 5) * 0.05 : ((p.pr[0] + p.pr[1] + p.pr[2]) / 3 - 3) * 0.015), 0.15, 0.95); };
+const jobRate = (p, j) => { const k = j[3] === undefined ? -1 : j[3], arts = ARTS.has(j[0]), pol = j[0] === '국회의원'; return clamp(0.92 - (jobRef(j) - 2500) / 7000 + Math.min(p.grade, 20) * 0.01 + (p.degree ? 0.05 : 0) + (p.gr || 0) * 0.04 - (arts ? 0.3 : 0) - (pol ? 0.15 : 0) - crPen(p) * 0.08 + (k >= 0 ? (p.pr[k] - 5) * 0.05 : ((p.pr[0] + p.pr[1] + p.pr[2]) / 3 - 3) * 0.015), 0.15, 0.95); };
 const MARRY_TALK = 0.3;
 const marryRate = p => clamp(0.3 + ((p.pr[3] === undefined ? 0 : (ap(p, 3) + ap(p, 4) + ap(p, 5)) / 3 - 3)) * 0.015 + 0.2 + (honest(p) ? 0.1 : -0.1) - crPen(p) * 0.05 + (p.house ? 0.05 : 0) + (p.love ? 0.3 : 0), 0.15, 0.95);
 const loanRate = (p, loan) => loan <= 0 ? 1 : clamp(0.92 - loan / (Math.max(p.salary, 800) * 3), 0.15, 0.92);
@@ -2864,7 +2890,7 @@ const ptCode = pt => pt.length < 6 && pt[1] >= 47 ? pt[1] + 53 : pt[1];
 const growPt = p => { if (p.pt && ptCode(p.pt) >= STU0 && ptCode(p.pt) < DK0) { p.pt = p.pt.slice(); while (p.pt.length < 6) p.pt.push(0); p.pt[1] = randPtJob(); } };   // 취업할 때쯤 상대도 직장인이 돼요
 const ptInfo = pt => {
   const c = ptCode(pt), nat = pt[5] || 0, fo = nat && FOREIGN[nat - 1] ? FOREIGN[nat - 1] : null, dk = c >= DK0 ? DARK[c - DK0] : null, stu = c >= STU0 && c < DK0;
-  return {name: (fo ? fo.n[pt[0]] : PT_NAMES[pt[0]]) || '이름 모를 사람', nat: fo ? fo.c : '', dark: !!dk, student: stu, job: dk ? dk.n : stu ? STUDENTS[c - STU0] : JOBS[c][0], salary: dk ? Math.round(dk.base * 0.7 / 10) * 10 : stu ? 0 : JOBS[c][1], looks: pt[2], kind: pt[3], humor: pt[4]};
+  return {name: (fo ? fo.n[pt[0]] : PT_NAMES[pt[0]]) || '이름 모를 사람', nat: fo ? fo.c : '', dark: !!dk, student: stu, job: dk ? dk.n : stu ? STUDENTS[c - STU0] : JOBS[c][0], salary: dk ? Math.round(dk.base * 0.7 / 10) * 10 : stu ? 0 : JOBS[c][0] === STREAMER ? ptStreamSal(pt) : JOBS[c][1], looks: pt[2], kind: pt[3], humor: pt[4]};
 };
 const ptName = pt => { const q = ptInfo(pt); return q.nat ? `${q.name}(${q.nat})` : q.name; };
 const ptText = pt => { const q = ptInfo(pt); return `${ptName(pt)} · ${q.dark ? q.job + '(어둠의 직업 · 수입 ' + fmt(q.salary) + ')' : q.salary ? q.job + '(연봉 ' + fmt(q.salary) + ')' : q.job} · 외모 ${q.looks} · 성격 ${q.kind} · 유머 ${q.humor} (각 10점 만점)`; };
@@ -2882,8 +2908,8 @@ async function rollDie(p, what, need){
 async function applyJob(p, {title, body, safe, skip, ex}){   // ex: 목록에서 뺄 직업들
   const taken = new Set(G.players.filter(o => o !== p && o.job).map(o => o.job));
   const pool = JOBS.filter(j => !j[2] || (j[2] === 1 && p.degree) || (j[2] === 2 && (p.gr || 0) >= 2)).filter(j => !taken.has(j[0]) && !(ex || []).includes(j[0]));
-  const elig = pool.filter(j => jobOk(p, j)), opts = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => b[1] - a[1]);   // 능력치 조건을 채운 직업만, 연봉 높은 순
-  const buttons = opts.map((o, k) => ({label: o[0] + (o[0] === '부사관' || o[0] === '장교' ? ' 입대' : ''), sub: `연봉 ${fmt(o[1])} · 룰렛 ${needOf(jobRate(p, o))} 이하면 합격 · 필요 ${reqText(o)}${o[3] !== undefined ? ' · ' + PN[o[3]] + ' 중요' : ''}`, value: k}));
+  const elig = pool.filter(j => jobOk(p, j)), opts = (elig.length ? elig : pool.filter(j => !Object.keys(JOBREQ[j[0]] || {}).length)).sort((a, b) => jobRef(b) - jobRef(a));   // 능력치 조건을 채운 직업만, 연봉 높은 순
+  const buttons = opts.map((o, k) => ({label: o[0] + (o[0] === '부사관' || o[0] === '장교' ? ' 입대' : ''), sub: `연봉 ${o[0] === STREAMER ? '0 + 능력치 (지금 약 ' + fmt(streamSal(p, 0, true)) + ')' : fmt(o[1])} · 룰렛 ${needOf(jobRate(p, o))} 이하면 합격 · 필요 ${reqText(o)}${o[3] !== undefined ? ' · ' + PN[o[3]] + ' 중요' : ''}`, value: k}));
   if (safe) buttons.push({label: PART_JOB[0] + '로 시작', sub: `연봉 ${fmt(PART_JOB[1])} · 룰렛 없이 바로 합격`, value: -1});
   if (skip) buttons.push({label: '이번엔 쉰다', sub: '지원하지 않고 구직 수당 +100만원만 받아요', value: -2});
   if (darkEligible(p)) buttons.push({label: '🕶️ 어둠의 루트', sub: '면접 없이 시작해요 · 다른 사람의 돈을 털어서 벌지만 걸리면 전과가 남아요', value: -3, dark: true});
@@ -2896,10 +2922,10 @@ async function applyJob(p, {title, body, safe, skip, ex}){   // ex: 목록에서
   let r = 0, need = 10;
   if (k !== -1) { need = needOf(rate); r = await rollDie(p, job + ' 면접', need); }
   if (r <= need) {
-    p.job = job; p.salary = salary; p.rank = 0; p.jf = 0; render();
+    p.job = job; p.salary = salary; p.rank = 0; p.jf = 0; if (job === STREAMER) { p.sa = 0; syncSal(p); salary = p.salary; } render();
     log(`${p.name}님 취업 · ${job} (연봉 ${fmt(salary)})`);
     broadcast(`${p.name}님이 ${job}에 합격했어요 · 연봉 ${fmt(salary)}`, 2800);
-    await ok('합격했어요!', k === -1 ? `${job}로 일을 시작해요. 첫 출근길이 설레요.` : `${pickOne(STORY.jobY)} ${job}에 합격했어요. (룰렛 ${r} · ${need} 이하면 합격)`, [fxm('연봉 ' + fmt(salary), 1)]);
+    await ok('합격했어요!', k === -1 ? `${job}로 일을 시작해요. 첫 출근길이 설레요.` : `${pickOne(STORY.jobY)} ${job}에 합격했어요. (룰렛 ${r} · ${need} 이하면 합격)`, [fxm('연봉 ' + fmt(salary) + (job === STREAMER ? ' (능력치에 따라 변해요)' : ''), 1)]);
     return true;
   }
   p.job = null; p.salary = 0; if (!p.degree) p.jf = (p.jf || 0) + 1; render();   // 대학 없이 구직에서 떨어지거나 쉰 횟수
@@ -3239,7 +3265,7 @@ async function tickKids(p){
   p.kl.forEach(k => {
     k[0]++;
     if (k[1] < 0) { if (k[0] >= 3) { k[1] = Math.floor(Math.random() * JOBS.length); k[0] = 0; msgs.push(`자녀가 성인이 되어 ${JOBS[k[1]][0]}이(가) 됐어요`); } }
-    else if (k[0] >= 3) { k[0] = 0; const amt = Math.round(JOBS[k[1]][1] * (0.10 + Math.random() * 0.05) / 10) * 10; addCash(p, amt); msgs.push(`${JOBS[k[1]][0]} 자녀의 용돈 ${fmtD(amt)}`); }
+    else if (k[0] >= 3) { k[0] = 0; const amt = Math.round(jobRef(JOBS[k[1]]) * (0.10 + Math.random() * 0.05) / 10) * 10; addCash(p, amt); msgs.push(`${JOBS[k[1]][0]} 자녀의 용돈 ${fmtD(amt)}`); }
   });
   if (!msgs.length) return;
   render(); log(`${p.name}님 · ${msgs.join(' / ')}`);
@@ -4060,7 +4086,7 @@ function renderAll(){
 const pc = p => (p.color === undefined || p.color === null) ? p.id : p.color;
 function makePlayer(i, uid, name, color, sex, hr, ac, ot){
   return {id: i, pr: [2, 2, 2, 2, 2, 2], rank: 0, sex: safeSex(sex), hr: normHr(hr, safeSex(sex)), ac: normAc(ac), ot: normOt(ot), uid: uid || null, name, color: color === undefined ? i : color, pos: 0, cash: 0, debt: 0, job: null, salary: 0, spouse: false, kids: 0, ka: 0, kb: 0, kl: [], pn: 0, fp: false,
-    house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, tk: TK_N};
+    house: null, grade: 0, love: false, pt: null, retired: false, finished: false, mDone: false, hDone: false, retireRank: 0, degree: false, skip: 0, done: {}, tn: 0, gi: 0, sc: 0, gr: 0, tk: TK_N, sa: 0};
 }
 function newGame(players){
   const now = Date.now();
@@ -4735,8 +4761,8 @@ async function initCaps(){
 
 /* ---------- 규칙·범례·로컬 설정 ---------- */
 const jobChips = f => {
-  const list = JOBS.filter(f).slice().sort((a, b) => b[1] - a[1]);
-  const tbl = rows => '<table class="jt"><thead><tr><th>직업</th><th>연봉</th><th>필요 능력치</th></tr></thead><tbody>' + rows.map(j => `<tr><td>${esc(j[0])}</td><td class="num">${fmt(j[1])}</td><td>${esc(reqText(j))}</td></tr>`).join('') + '</tbody></table>';
+  const list = JOBS.filter(f).slice().sort((a, b) => jobRef(b) - jobRef(a));
+  const tbl = rows => '<table class="jt"><thead><tr><th>직업</th><th>연봉</th><th>필요 능력치</th></tr></thead><tbody>' + rows.map(j => `<tr><td>${esc(j[0])}</td><td class="num">${j[0] === STREAMER ? '0 + 능력치' : fmt(j[1])}</td><td>${esc(reqText(j))}</td></tr>`).join('') + '</tbody></table>';
   if (list.length <= 4) return tbl(list);
   const h = Math.ceil(list.length / 2);
   return '<div class="jwrap"><div class="jgrid">' + tbl(list.slice(0, h)) + tbl(list.slice(h)) + '</div></div>';   // 넓은 화면에서는 두 줄로 나란히 보여요
@@ -4762,6 +4788,7 @@ const RULES = '<div class="rules">' +
   '<li>연애는 외모·유머가 높을수록 고백이 잘되고, 성격이 좋을수록 오래가요. 여행지에서는 20% 확률로 외국인을 만나고, 어른 상대 중에는 12% 확률로 어둠의 직업을 가진 사람도 있어요(결혼하면 가끔 붙잡혀요). 고등학교의 연애 칸 3곳(48·55·60번)에 모두 멈추면 아이가 찾아와요.</li>' +
   '<li>고등학교 졸업 후 <b>대학·취업·재수·백수</b> 중 선택해요. 대학원(석사·박사)을 거쳐 교수도 될 수 있어요.</li>' +
   '<li>직업마다 필요한 최소 능력치가 있어요. 조건을 채운 직업만 지원 목록에 나와요.</li>' +
+  '<li><b>🎥 인터넷 방송 스트리머</b>는 필요 능력치가 없어서 누구나 지원할 수 있고, 기본 연봉은 0이에요. 대신 연봉이 <b>6개 능력치</b>(센스·외모·유머가 특히 커요)에 따라 정해져서, 능력치가 오르면 연봉도 오르고 내리면 따라 내려가요. 승진하면 같은 능력치로도 더 많이 벌어요.</li>' +
   '<li>지도 곳곳의 <b>⚡ 운명 칸</b>은 늘 같은 자리예요. 멈추면 룰렛을 돌려 상대의 돈을 빼앗거나 선물하고, 모두가 벌거나 잃기도 해요.</li>' +
   '<li>취업한 뒤에는 사건 칸에서 가끔 <b>기부 이벤트</b>가 나와요. 기부하면 돈이 줄고 성격·외모·유머가 올라요 (많이 낼수록 더 올라요).</li>' +
   '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 대학이 필요 없는 직업은 승진을 <b>최대 3번</b>까지 할 수 있지만, 3번째 승진은 기회도 드물고 성공 확률도 매우 낮아요. 연애는 고등학교부터 가능해요.</li>' +
