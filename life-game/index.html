@@ -360,14 +360,6 @@ body.ingame #game:not(.solo) .logsec{display:none!important}
 .rds-lock{color:#fff;font-size:13px;text-align:center;text-wrap:balance;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 .rds-foot{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 @media (max-width:520px){.rds-wrap{grid-template-columns:auto minmax(0,1fr) auto;gap:5px}.rds-nav{width:38px;height:38px;font-size:24px}.rds-card{padding:14px 13px 13px}}
-.rdb{max-height:min(46dvh,360px);overflow:auto;margin-top:2px}
-.rdrow{display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid var(--rule)}
-.rdrow:last-child{border-bottom:0}
-.rdrow.me{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:8px;padding-inline:6px}
-.rdrow .dot{flex:none}
-.rdrow .rn{flex:1;min-width:0;font-weight:700;font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
-.rdrow .rv{font-size:26px;font-weight:800;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums;line-height:1}
-.rdrow .rv.sm{font-size:12.5px;font-weight:600;color:var(--ink2)}
 .rdp{padding:8px 2px;border-bottom:1px solid var(--rule)}
 .rdp:last-child{border-bottom:0}
 .rdp-h{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
@@ -375,8 +367,6 @@ body.ingame #game:not(.solo) .logsec{display:none!important}
 .rdp-h small{color:var(--ink2);font-size:12.5px}
 .rdp ul{margin:4px 0 0;padding:0 0 0 2px;list-style:none;display:grid;gap:2px;font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
 .rdp li::before{content:"· ";color:var(--ink2)}
-.rd-foot{display:flex;gap:8px;margin-top:10px;align-items:center;justify-content:space-between}
-.rd-foot small{color:var(--ink2);font-size:12px}
 .lvc-bar{height:4px;border-radius:4px;background:var(--rule);margin-top:12px;overflow:hidden}
 .lvc-bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:lvBar 10s linear forwards}
 .lvc-bar.wait i{animation:none;opacity:.35}
@@ -559,7 +549,6 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
       </div>
     </section>
     <div class="lvcard" id="lvcard" hidden role="status" aria-live="polite"><div class="lvc"><button type="button" class="lvc-x" id="lvx" aria-label="닫기">×</button><div class="lvc-h"></div><div class="lvc-t"></div><div class="lvc-b"></div><div class="lvc-f"></div><div class="lvc-o"></div><ul class="lvc-n"></ul><div class="lvc-bar wait"><i></i></div></div></div>
-    <div class="lvcard rdcard" id="rdcard" hidden role="status" aria-live="polite"><div class="lvc"><button type="button" class="lvc-x" id="rdx" aria-label="닫기">×</button><div class="lvc-h"></div><div class="lvc-t"></div><div id="rdb" class="rdb"></div><div class="rd-foot"><small id="rdft"></small><button type="button" class="mini" id="rdgo" hidden>바로 시작</button></div></div></div>
     <section class="plist" id="players" aria-label="플레이어 현황"></section>
     </div>
     <div class="boardcol"><section class="boardwrap board"><svg id="board" role="img" aria-label="인생 노선도 보드"></svg></section>
@@ -1502,7 +1491,7 @@ function animateWheel(r, need){
 /* ---------- 화면 갱신 ---------- */
 function showScreen(name){
   ['home','connect','lobby','setup','game','result'].forEach(id => { $('#' + id).hidden = id !== name; });
-  if (name !== 'game') { hideLiveCard(); rdHideCard(); rdsClose(); }
+  if (name !== 'game') { hideLiveCard(); rdsClose(); }
   $('#codeChip').hidden = !(MODE === 'online' && CODE && name !== 'home');
   $('#codeChip').textContent = '방 코드 ' + CODE;
   $('#exitBtn').hidden = !(name === 'game' || name === 'result');
@@ -1560,7 +1549,7 @@ function renderTurnRd(){
     const where = `${me.retired ? '노후' : STAGE_NAME[stageOf(me.pos)]} · ${me.pos}번 칸 · ${me.retired ? '결승' : '은퇴'}까지 ${(me.retired ? LAST : RETIRE) - me.pos}칸${gl}`;
     if (mine) { hint = lock ? `${where} · 정리 카드를 읽거나 채팅하며 기다려 주세요 · ${lock}초 뒤에 돌릴 수 있어요 (${nd}/${act.length}명 완료)` : `${where} · 룰렛을 돌려 주세요 (${nd}/${act.length}명 완료)`; btn = lock ? `룰렛 돌리기 (${lock})` : '룰렛 돌리기'; }
     else if (rd.rl[me.id] === 0) { hint = `이번 라운드는 룰렛 없이 진행해요 · 다른 사람 룰렛을 기다려요 (${nd}/${act.length}명)`; btn = '기다리는 중'; }
-    else { hint = `룰렛 완료 · 모두 돌리면 결과를 보여 줘요 (${nd}/${act.length}명)${w.length ? ' · 남은 사람: ' + names : ''}`; btn = '기다리는 중'; }
+    else { hint = `룰렛 완료 · 모두 돌리면 바로 시작해요 (${nd}/${act.length}명)${w.length ? ' · 남은 사람: ' + names : ''}`; btn = '기다리는 중'; }
   } else {
     if (acting) { hint = `진행 중이에요 · 모두 동시에 진행해요 (${nd}/${act.length}명 완료)`; btn = '진행 중'; }
     else if (rd.dn[me.id]) { hint = `내 진행을 마쳤어요 · 남은 사람: ${names || '없음'} (${nd}/${act.length}명 완료)`; btn = '기다리는 중'; }
@@ -3275,12 +3264,12 @@ async function doTurn(){
   });
 }
 /* ---------- 온라인 동시 진행 (라운드) ----------
-   모두가 한꺼번에 룰렛을 돌려요 → 결과창을 모두에게 보여 줘요 → 각자 자기 화면에서 동시에 진행해요 → 라운드 정리창을 보여 주고 다음 라운드로 가요.
+   모두가 한꺼번에 룰렛을 돌려요 → 각자 자기 화면에서 동시에 진행해요 → 라운드 정리창을 보여 주고 다음 라운드로 가요.
    내 말·내 돈 같은 내 정보는 내 화면이 정하고, 방장이 모두의 정보를 합쳐서 전체 상태를 보내요.
    다른 사람에게 돈이 오가는 사건은 '효과 목록'으로 모아 두었다가 라운드가 끝날 때 방장이 한꺼번에 적용해요. */
 const RD_ABSENT_MS = 8000;
 let rdsS = null, rdLastSum = null, rdEvs = {}, rdPrevPe = null;
-let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdCardT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
+let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
 let RDS_LOCK = 15000, rdsLockUntil = 0, rdsLockN = 0, rdsTickT = 0, rdsTickLast = -1;   // 라운드 정리 카드가 뜨면 읽고 채팅할 시간을 주려고 15초 동안 룰렛 버튼을 막아요
 const myP = () => { if (!G || MODE !== 'online') return null; const i = G.players.findIndex(p => p.uid === myUid); return i >= 0 ? G.players[i] : null; };
 function rdNewRound(n, ps){
@@ -3442,7 +3431,7 @@ function rdSync(){
   if (rd.ph === 'play' && rdsS) rdsClose();   // 룰렛 결과가 나오면 정리 카드는 닫아요
   if (rdsS) rdsFoot();
   if (rd.ph === 'play' && !rdMine.shown) {
-    rdMine.shown = true; rdShowRolls(rd);
+    rdMine.shown = true;   // 룰렛 결과 팝업은 없애서 숫자는 라운드 정리 카드에서 봐요. 시작 전 잠깐 기다리는 시간은 그대로예요
     clearTimeout(rdWinT); rdWinT = setTimeout(rdBeginPlay, RM ? 200 : 3300);
   }
 }
@@ -3591,28 +3580,8 @@ function rdHostRepay(d){
   p.cash -= x; p.debt -= x; log(`${p.name}님이 빚 ${fmt(x)}을 갚았어요.`);
   rdFlushSoon(true);
 }
-/* ----- 창: 룰렛 결과 · 라운드 정리 ----- */
-function rdHideCard(){ clearTimeout(rdCardT); rdCardT = 0; const c = document.getElementById('rdcard'); if (c) c.hidden = true; }
-function rdOpenCard(head, title, body, foot, ms, kind){
-  const c = document.getElementById('rdcard'); if (!c) return;
-  c.dataset.kind = kind;
-  c.querySelector('.lvc-h').textContent = head;
-  c.querySelector('.lvc-t').textContent = title;
-  document.getElementById('rdb').innerHTML = body;
-  document.getElementById('rdgo').hidden = kind !== 'roll';
-  document.getElementById('rdft').textContent = foot;
-  c.hidden = false;
-  const lc = document.getElementById('lvcard'); if (lc) lc.hidden = true;
-  clearTimeout(rdCardT); rdCardT = setTimeout(rdHideCard, ms);
-}
+/* ----- 창: 라운드 정리 (룰렛 결과 팝업은 없어요. 룰렛 숫자는 정리 카드에 나와요) ----- */
 const rdDot = p => `<span class="dot sm" style="background:var(--p${pc(p)})">${esc(initial(p))}</span>`;
-function rdShowRolls(rd){
-  const me = myP(), rows = G.players.filter(p => !p.finished && rd.rl[p.id] !== undefined).map(p => {
-    const v = rd.rl[p.id], lab = v > 0 ? '' : v < 0 ? '자리 비움' : (p.skip > 0 ? '쉬는 중' : '사건만 겪어요');
-    return `<div class="rdrow${me && me.id === p.id ? ' me' : ''}">${rdDot(p)}<span class="rn">${esc(p.name)}${me && me.id === p.id ? ' (나)' : ''}</span>${v > 0 ? `<span class="rv">${v}</span>` : `<span class="rv sm">${lab}</span>`}</div>`;
-  }).join('');
-  rdOpenCard(`라운드 ${rd.n}`, '🎲 룰렛 결과', rows, '잠시 뒤 모두 동시에 진행해요', RM ? 1500 : 9000, 'roll');
-}
 /* ----- 라운드 정리 카드: 화면 가운데에 플레이어 순서대로, ◀ ▶ 로 넘겨 봐요 ----- */
 const rdsEl = id => document.getElementById(id);
 function rdsOpen(n, ps, idx){
@@ -4011,7 +3980,7 @@ const newerSt = (a, b) => a.tid !== b.tid ? a.tid > b.tid : (a.rev || 0) !== (b.
 function applyG(g, force){
   if (!g || g.ver !== 2) return;
   const same = !!G && g.gid === G.gid;
-  if (!same) { rdMine = null; rdSumN = 0; rdGot = {}; rdX = {}; rdLN = {}; rdAbs = {}; rdEvs = {}; rdPrevPe = null; rdLastSum = null; rdHideCard(); rdsClose(); }
+  if (!same) { rdMine = null; rdSumN = 0; rdGot = {}; rdX = {}; rdLN = {}; rdAbs = {}; rdEvs = {}; rdPrevPe = null; rdLastSum = null; rdsClose(); }
   if (!force && same && !newerSt(g, G)) return;  // 오래된 소식은 무시
   if (acting && !force) {
     const keepRound = same && !!G.rd && !!g.rd && g.rd.n === G.rd.n && g.tid === G.tid && !g.over && meIdx() >= 0;   // 동시 진행 중에는 내 진행을 멈추지 않고 다른 사람 정보만 받아요
@@ -4549,7 +4518,7 @@ const RULES = '<div class="rules">' +
   '<h3>🎯 목표</h3><ul>' +
   '<li>유아에서 시작해 <b>300칸</b>을 지나 은퇴, 결승선까지! 끝났을 때 <b>점수가 가장 높은 사람</b>이 승리해요.</li>' +
   '<li>룰렛(1~10)으로 이동해요. <b>금색 칸</b>(입학·졸업·취업·은퇴)은 지나치지 않고 꼭 멈춰요.</li>' +
-  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 결과창이 뜨면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠요. 정리창을 읽고 채팅할 시간을 주려고 <b>15초 동안은 룰렛을 돌릴 수 없어요</b> (닫기를 누르면 채팅할 수 있어요). 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
+  '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 모두 돌리면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠서 모두의 룰렛 숫자와 사건을 한꺼번에 보여 줘요. 정리창을 읽고 채팅할 시간을 주려고 <b>15초 동안은 룰렛을 돌릴 수 없어요</b> (닫기를 누르면 채팅할 수 있어요). 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
   '<h3>⏱ 졸업 전 제한</h3><ul>' +
   '<li>금색 칸까지 정해진 턴 안에 도착해야 해요. 초등 2 · 중 3 · 고 5 · 졸업 5턴.</li>' +
   '<li>일찍 도착하면 남은 턴마다 사건이 자동 발생하고 보너스(능력치 2개 랜덤 상승)를 받아요. 늦으면 강제 이동해요.</li></ul>' +
@@ -4699,7 +4668,6 @@ function bind(){
   $('#seatBtn').addEventListener('click', showSeatPicker);
   $('#endBtn').addEventListener('click', hostEndGame);
   $('#lvx').addEventListener('click', hideLiveCard);
-  $('#rdx').addEventListener('click', rdHideCard);
   $('#rdsPrev').addEventListener('click', () => rdsS && rdsGo(rdsS.idx - 1));
   $('#rdsNext').addEventListener('click', () => rdsS && rdsGo(rdsS.idx + 1));
   $('#rdsClose').addEventListener('click', rdsClose);
@@ -4707,7 +4675,6 @@ function bind(){
   $('#rdsDots').addEventListener('click', e => { const b = e.target.closest('.rds-dot'); if (b) rdsGo(+b.dataset.j); });
   $('#rds').addEventListener('click', e => { if (e.target === $('#rds')) rdsClose(); });
   $('#sumBtn').addEventListener('click', () => { if (rdLastSum) rdsOpen(rdLastSum.n, rdLastSum.ps, 0); });
-  $('#rdgo').addEventListener('click', () => { rdHideCard(); rdBeginPlay(); });
   $('#startOnline').addEventListener('click', hostStart);
   $('#leaveLobby').addEventListener('click', () => leaveRoom());
   $('#seats').addEventListener('change', e => {
