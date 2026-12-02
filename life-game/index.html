@@ -201,6 +201,15 @@ body.ingame .tkn{width:13px;height:13px;border-width:1.5px}
 body.ingame .spinrow{gap:4px}
 body.ingame .turn-info .spinrow .btn{padding:4px 9px;font-size:13px;white-space:nowrap}
 body.ingame .tks{gap:2px}
+.bg-top{margin-bottom:6px;color:var(--ink2);font-size:12px;font-weight:700;letter-spacing:.02em}
+.bg-ic{font-size:30px;line-height:1;vertical-align:-3px}
+.sheet .bgl{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.bgl li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 8px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink)}
+.bgl li.me{border-color:var(--accent)}
+.bgl .who{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.bgl .fx{grid-column:1 / -1;margin:0}
+.bgl .none{color:var(--ink2);font-size:13px}
+.chip{overflow-wrap:anywhere}
 .tkp{position:fixed;inset:0;z-index:55;display:grid;place-items:center;padding:14px max(10px,env(safe-area-inset-right,0px)) 14px max(10px,env(safe-area-inset-left,0px));background:rgba(36,28,24,.55)}
 .tkp[hidden]{display:none}
 .tkp-box{width:min(420px,100%);display:grid;gap:10px;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:100%;overflow:auto}
@@ -594,6 +603,7 @@ main.setup{padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}   /* 아래
 <div class="tkp" id="tkp" hidden role="dialog" aria-modal="true" aria-labelledby="tkpT"><div class="tkp-box"><h3 id="tkpT">🎫 확정권 · 몇 칸 갈까요?</h3><p class="tkp-sub" id="tkpSub"></p><div class="tkp-grid" id="tkpGrid"></div><div class="tkp-sel" id="tkpSel" aria-live="polite"></div><div class="tkp-foot"><button type="button" class="btn" id="tkpX">닫기</button><button type="button" class="btn primary" id="tkpGo" disabled>확정권 쓰기</button></div></div></div>
 <div class="modal" id="draw" hidden style="z-index:45"><div class="sheet"><h2 id="dt"></h2><p class="body" id="ds"></p><div class="dcards" id="dcards"></div><p class="body" id="dord" style="margin:14px 0 0;font-weight:700"></p></div></div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt"><div class="sheet" id="sheet"></div></div>
+<div class="modal" id="bgp" hidden role="dialog" aria-modal="true" aria-labelledby="bgpT" style="z-index:52"><div class="sheet" id="bgpS"></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 <div id="net" hidden title="다른 플레이어와 주고받는 응답 시간이에요" aria-live="off"></div>
 
@@ -1109,7 +1119,7 @@ const utf8len = str => new TextEncoder().encode(str).length;
 /* 실시간 채널(room)로 상태를 바로 뿌리고, DB에는 뒤에서 천천히 저장해요. */
 function sendState(){
   if (!rm || !G) return;
-  const d = JSON.parse(JSON.stringify(G, function(k, v){ return (k === 'log' || k === 'msg') ? undefined : (k === 'ps' && this && this.pa && Date.now() - this.pa > 12000) ? undefined : v; }));
+  const d = JSON.parse(JSON.stringify(G, function(k, v){ return (k === 'log' || k === 'msg') ? undefined : ((k === 'ps' || k === 'bg') && this && this.pa && Date.now() - this.pa > 12000) ? undefined : v; }));
   const pk = packG(d), js = JSON.stringify(pk);
   lastSent = Date.now();
   if (utf8len(js) <= 3900) { rm.emit('st', pk).catch(() => {}); return; }
@@ -1820,7 +1830,8 @@ async function politicsEvent(p){
   const i = await ask({title: `${who} ${p.name}님, 어떤 법률을 통과시킬까요?`, pend: '법률을 고르는',
     body: `법률 ${LAWS.length}개 중 네 가지가 안건으로 올라왔어요. 하나를 고르면 바로 통과되고 모든 플레이어에게 똑같이 적용돼요. 나에게 어떤 영향이 있는지 미리 보여 드려요.`,
     buttons: opts.map((l, k) => ({label: l.h, sub: lawHint(p, l), value: k, primary: k === 0}))});
-  const law = opts[i] || opts[0], res = applyLaw(law.rule);
+  const law = opts[i] || opts[0], bg0 = bgBegin(), res = applyLaw(law.rule);
+  bgEnd(bg0, 'L', law.rule);
   render();
   log(`${who} ${p.name}님이 ${law.h}을(를) 통과시켰어요.`);
   broadcast(`${who} ${p.name}님 · ${law.h}: ${law.t}${res.length ? ' (' + res.join(', ') + ')' : ' (해당자가 없었어요)'}`, 4200);
@@ -2414,12 +2425,14 @@ const WAR_STORY = ['국경에서 갑자기 포성이 울렸어요. 나라에 비
 async function warEvent(p){
   if (warCount() >= WAR_WARS || !G.players.some(warOk)) return false;   // 전쟁은 한 게임에 최대 2번
   const n = warCount() + 1, me = G.rd ? myP() : null, res = [];
+  const bg0 = bgBegin();
   if (G.rd) rdAll('W', 'w' + n);   // 동시 진행: 다른 사람에게는 방장이 라운드가 끝날 때 적용해요
   G.players.forEach(o0 => {
     const o = (G.rd && o0 !== me) ? clone(o0) : o0;   // 다른 사람은 복사본으로 결과 문구만 계산해요
     const before = o.salary; o.wc = n;   // 징집 대상이 아니어도 전쟁이 났다는 기록은 모두에게 남겨요
     if (warOn(o, o0 === p)) res.push({name: o.name, from: before, to: o.salary, job: o.job});
   });
+  bgEnd(bg0, 'W', 'w' + n);
   render();
   const names = res.map(r => r.name + '님').join(', ');
   log(`전쟁이 일어났어요 · ${names}이(가) ${WAR_TURNS}턴 동안 군인이 돼요`);
@@ -2457,8 +2470,10 @@ async function coupEvent(p){
   if (!go) { log(`${p.name}님은 쿠데타를 미뤘어요.`); return true; }
   const r = await rollDie(p, '쿠데타', need);
   if (r <= need) {
+    const bg0 = bgBegin();
     p.job = '국회의원'; p.rank = 2; p.salary = pres[1]; p.pn = -1; p.fp = false;   // 대통령 임기 시작 (당선된 턴은 세지 않아요)
     if (G.rd && MODE === 'online' && t !== myP()) rdQ(t.id, 'D', 'd'); else t.dp = 1;   // 동시 진행: 쫓겨난 사람에게는 방장이 라운드가 끝날 때 적용해요
+    bgEnd(bg0, 'D', String(t.id));
     render();
     log(`${p.name}님이 쿠데타에 성공해 대통령이 되었어요 · ${t.name}님은 쫓겨났어요`);
     broadcast(`🪖 쿠데타 성공! ${p.name}님이 대통령이 되었고 ${t.name}님은 쫓겨났어요`, 4200);
@@ -2616,7 +2631,8 @@ async function worldEvent(p){
   const opts = WORLD.filter(e => seen.indexOf(e.c) < 0).map(e => ({e, rule: e.mk ? e.mk(G.players) : '~' + e.n})).filter(x => x.rule);
   if (!opts.length) return false;
   const {e, rule} = pickOne(opts), arg = rule.split(':')[1];
-  const res = applyLaw(rule);
+  const bg0 = bgBegin(), res = applyLaw(rule);
+  bgEnd(bg0, 'L', rule);
   render();
   const sgn = x => /^빚 -/.test(x) ? 1 : /-\d/.test(x) ? -1 : /\+\d|당첨/.test(x) ? 1 : 0;   // 빚이 줄면 좋은 일, 돈·집값·능력치가 줄면 나쁜 일
   const lines = G.players.filter(o => !o.finished).map(o => { const pre = o.name + ' ', t = res.filter(r => r.indexOf(pre) === 0).map(r => r.slice(pre.length)), sg = t.reduce((a, x) => a + sgn(x), 0); return {t: `${o.name}님 · ${t.length ? t.join(', ') : '영향 없음'}`, k: sg > 0 ? 'pos' : sg < 0 ? 'neg' : ''}; });
@@ -2766,6 +2782,7 @@ async function fateTile(p){
   let k = FATE[r];
   if (!others.length && k !== 'gain' && k !== 'lose') k = 'gain';   // 혼자 하면 모두 횡재가 돼요
   const fx = []; let title = '', body = '';
+  const bg0 = bgBegin();
   const pickOther = () => pickOne(others);
   if (k === 'pick' || k === 'give') {
     const amt = (k === 'pick' ? 3 : 2) * sc;
@@ -2789,6 +2806,7 @@ async function fateTile(p){
   } else {
     const amt = 2 * sc; G.players.forEach(o => { if (!G.rd || o === myP()) { if (o.pos < CAREER_STOP) addCash(o, -Math.min(amt, o.cash)); else addCash(o, -amt); } }); rdAll('l', amt); title = '모두 손실…'; body = `갑작스러운 불운이 덮쳤어요. 모든 플레이어가 ${fmt(amt)}씩 잃었어요.`; fx.push(fxm(fmtD(-amt), -1)); log(`모두 손실 -${fmt(amt)}`);
   }
+  if (k === 'takeAll' || k === 'giveAll' || k === 'robAll' || k === 'gain' || k === 'lose') bgEnd(bg0, 'F', title, body);
   render(); commit();
   broadcast(`⚡ ${p.name}님 · ${title} ${body}`, 3200);
   await ask({title: '⚡ ' + title, body: `(룰렛 ${r}) ${body}`, fx, buttons: [{label: '확인', primary: true, value: 1}]});
@@ -3373,6 +3391,7 @@ async function doTurn(fixed){   // fixed: 확정권으로 고른 칸수 (버튼 
 const RD_ABSENT_MS = 8000;
 const RD_START_MS = 1200;   // 모두 룰렛을 돌린 뒤 각자 진행을 시작하기까지 (예전엔 3.3초)
 let rdsS = null, rdLastSum = null, rdEvs = {}, rdPrevPe = null;
+let rdBG = {}, bgQ = [], bgI = 0, bgN = 0, bgShownN = 0;   // 큰 사건: 방장이 모은 보고 · 팝업 목록 · 지금 보는 번호 · 라운드 · 이미 보여 준 라운드
 let rdMine = null, rdSumN = 0, rdWinT = 0, rdSendT = 0, rdLastPu = 0, rdFlushT = 0, rdGot = {}, rdX = {}, rdLN = {}, rdAbs = {}, rdForceArm = 0, rdForceT = 0, rdTickAt = 0;
 let RDS_LOCK = 7000, rdsLockUntil = 0, rdsLockN = 0, rdsTickT = 0, rdsTickLast = -1;   // 라운드 정리 카드가 뜨면 읽고 채팅할 시간을 주려고 7초 동안 룰렛 버튼을 막아요
 const myP = () => { if (!G || MODE !== 'online') return null; const i = G.players.findIndex(p => p.uid === myUid); return i >= 0 ? G.players[i] : null; };
@@ -3392,6 +3411,47 @@ function rdCanRoll(){
   if (!G || !G.rd || MODE !== 'online' || G.over || G.dr || acting || G.rd.ph !== 'roll') return false;
   const p = myP(); if (!p || p.finished || G.rd.rl[p.id] !== undefined) return false;
   return !(rdMine && rdMine.n === G.rd.n && rdMine.rv);
+}
+/* ----- 큰 사건 (전쟁 · 법률 · 세계 사건 · 쿠데타 · 운명 칸의 '모두' 사건) -----
+   일어난 사람 화면에 뜨는 팝업과는 따로, 라운드 정리 카드가 뜬 뒤에 모든 플레이어에게 한 번 더 팝업으로 알려요.
+   방장이 효과를 적용하면서 사람마다 실제로 무엇이 바뀌었는지 전·후를 비교해서 적으니, 해당되는 사람이 빠지지 않아요. */
+const BG_MAX = 4, BG_KINDS = 'LWDF';   // L 법률·세계 사건 · W 전쟁 · D 쿠데타 · F 운명 칸의 모두 사건
+const bgSnap = o => ({c: o.cash || 0, d: o.debt || 0, s: o.salary || 0, p: (o.pr || []).slice(0, NST), h: o.house ? o.house.value : -1, w: o.wr > 0 ? 1 : 0, dp: o.dp ? 1 : 0, jt: jobTitle(o)});
+function bgDiff(a, o){   // 전·후를 비교해 이 사람에게 일어난 일을 글로 만들어요 (맨 앞 글자: p 좋음 · n 나쁨 · z 보통)
+  const b = bgSnap(o), L = [];
+  if (b.c !== a.c) L.push((b.c > a.c ? 'p' : 'n') + '돈 ' + fmtD(b.c - a.c));
+  if (b.d !== a.d) L.push((b.d < a.d ? 'p' : 'n') + '빚 ' + (b.d > a.d ? '+' : '-') + fmt(Math.abs(b.d - a.d)));
+  if (b.w && !a.w) L.push(`z군인 ${WAR_TURNS}턴 · 연봉 ${fmt(a.s)} → ${fmt(b.s)}`);
+  else if (b.s !== a.s) L.push((b.s > a.s ? 'p' : 'n') + `연봉 ${fmt(a.s)} → ${fmt(b.s)}`);
+  for (let i = 0; i < NST; i++) { const x = (a.p[i] | 0), y = (b.p[i] | 0); if (x !== y) L.push((y > x ? 'p' : 'n') + `${PN[i]} ${y > x ? '+' : ''}${y - x}`); }
+  if (a.h > 0 && b.h > 0 && a.h !== b.h) L.push((b.h > a.h ? 'p' : 'n') + `집값 ${b.h > a.h ? '+' : ''}${Math.round((b.h / a.h - 1) * 100)}%`);
+  if (b.dp && !a.dp) L.push('n대통령에서 쫓겨났어요 · 다음 차례에 새 직업을 골라요');
+  if (a.jt !== b.jt && !(b.w && !a.w)) L.push(`z직업 ${a.jt || '없음'} → ${b.jt || '없음'}`);
+  return L;
+}
+function bgBegin(){   // 큰 사건을 일으키기 직전 · 내 정보를 적어 두고 효과 목록(xs)이 어디서부터 쌓이는지 기억해요
+  if (!(G && G.rd && MODE === 'online' && rdMine && rdMine.bg)) return null;
+  const me = myP(); return me ? {i: rdMine.xs.length, a: bgSnap(me)} : null;
+}
+function bgEnd(b, k, a, t){   // 큰 사건 효과를 모두 적용한 직후 · 내가 어떻게 바뀌었는지와 효과 목록 범위를 방장에게 알려요
+  if (!b || !rdMine || !rdMine.bg || rdMine.bg.length >= BG_MAX) return;
+  const me = myP(); if (!me) return;
+  const e = {k, a: String(a == null ? '' : a).slice(0, 24), i: [b.i, rdMine.xs.length], m: bgDiff(b.a, me).slice(0, 8).map(x => x.slice(0, 50))};
+  if (k === 'F') e.t = String(t || '').slice(0, 90);
+  rdMine.bg.push(e);
+}
+function bgClean(arr, n){   // 방장: 받은 보고를 검사해요 (범위가 겹치거나 이상하면 버려요 · 효과 자체는 그대로 적용돼요)
+  if (!Array.isArray(arr)) return [];
+  const out = []; let last = 0;
+  arr.slice(0, BG_MAX).forEach(b => {
+    if (!b || typeof b.k !== 'string' || b.k.length !== 1 || BG_KINDS.indexOf(b.k) < 0 || !Array.isArray(b.i)) return;
+    const i0 = b.i[0], i1 = b.i[1];
+    if (!(Number.isInteger(i0) && Number.isInteger(i1) && i0 >= last && i1 >= i0 && i1 <= n)) return;
+    const e = {k: b.k, a: String(b.a == null ? '' : b.a).slice(0, 24), i: [i0, i1], m: (Array.isArray(b.m) ? b.m : []).slice(0, 8).map(x => String(x).slice(0, 50)).filter(x => x.length > 1 && 'pnz'.indexOf(x.charAt(0)) >= 0)};
+    if (b.k === 'F') e.t = String(b.t == null ? '' : b.t).slice(0, 90);
+    out.push(e); last = i1;
+  });
+  return out;
 }
 /* 다른 사람에게 가는 효과를 모아 둬요 */
 function rdQ(t, op, v){ if (rdMine && rdMine.xs.length < 40) rdMine.xs.push([t, op, v]); }
@@ -3440,8 +3500,22 @@ function rdToPlay(){
 }
 function rdSettle(){
   const rd = G.rd, act = G.players.filter(p => rd.b[p.id]);
-  G.players.forEach(a => { (rdX[a.id] || []).forEach(x => rdApplyX(a, x)); });   // 1) 다른 사람에게 미치는 효과
-  rdX = {};
+  const big = [];   // 이번 라운드의 큰 사건 (정리 카드 뒤에 모두에게 팝업으로 알려요)
+  G.players.forEach(a => {   // 1) 다른 사람에게 미치는 효과 · 큰 사건은 적용하기 전·후를 비교해서 사람마다 무엇이 바뀌었는지 적어 둬요
+    const xs = rdX[a.id] || [], bgs = (rdBG[a.id] || []).slice().sort((u, v) => u.i[0] - v.i[0]);
+    let i = 0;
+    bgs.forEach(b => {
+      for (; i < b.i[0] && i < xs.length; i++) rdApplyX(a, xs[i]);
+      const before = G.players.map(o => bgSnap(o));
+      for (; i < b.i[1] && i < xs.length; i++) rdApplyX(a, xs[i]);
+      const ls = {};
+      G.players.forEach((o, j) => { const t = o === a ? (b.m || []) : bgDiff(before[j], o); if (t.length) ls[o.id] = t.slice(0, 8); });
+      const e = {k: b.k, a: b.a, w: a.id, ls}; if (b.t) e.t = b.t;
+      big.push(e);
+    });
+    for (; i < xs.length; i++) rdApplyX(a, xs[i]);
+  });
+  rdX = {}; rdBG = {};
   const extra = {};
   G.players.forEach(p => {   // 2) 은퇴 순위·보너스 (순서대로)
     if (p.retired && !p.retireRank) {
@@ -3454,6 +3528,7 @@ function rdSettle(){
   rdLN = {}; rdGot = {};
   if (G.players.every(p => p.finished)) { G.over = true; G.tid++; rdFlushSoon(true); return; }
   G.rd = rdNewRound(rd.n + 1, ps);
+  if (big.length) G.rd.bg = big.slice(0, 12);
   G.tid++; G.pending = '';
   rdFlushSoon(true);
   if (acting) {   // 방장 자신이 아직 진행 중이면(강제로 넘긴 경우) 지금 진행을 멈추고 새 상태로 돌아가요
@@ -3491,6 +3566,7 @@ function rdHostPu(d){
   if (fin && !rdGot[key]) {
     rdGot[key] = true;
     rdX[d.i] = (Array.isArray(d.x) ? d.x : []).filter(rdOkX).slice(0, 40);
+    rdBG[d.i] = bgClean(d.bg, rdX[d.i].length);
     rdLN[d.i] = (Array.isArray(d.ln) ? d.ln : []).slice(0, 10).map(t => String(t).slice(0, 90));
     if (d.fs && typeof d.fs === 'object') { if (!G.first) G.first = {}; Object.keys(d.fs).forEach(k => { if (Number.isInteger(+k) && G.first[k] === undefined) G.first[k] = +d.fs[k]; }); }
     rd.dn[d.i] = 1;
@@ -3531,12 +3607,13 @@ function rdForce(){
 function rdSync(){
   if (!G || !G.rd || MODE !== 'online' || G.over || G.dr) return;
   const rd = G.rd, me = myP();
-  if (!rdMine || rdMine.n !== rd.n) { if (rdMine && rdMine.pe) rdPrevPe = {d: rdMine.pe, t: Date.now(), last: Date.now()}; rdMine = {n: rd.n, q: me ? (rd.q[me.id] || 0) : 0, ln: [], ev: [], pe: null, xs: [], fs: {}, began: false, fin: false, rv: 0, tku: 0, shown: false}; }
+  if (!rdMine || rdMine.n !== rd.n) { if (rdMine && rdMine.pe) rdPrevPe = {d: rdMine.pe, t: Date.now(), last: Date.now()}; rdMine = {n: rd.n, q: me ? (rd.q[me.id] || 0) : 0, ln: [], ev: [], pe: null, xs: [], bg: [], fs: {}, began: false, fin: false, rv: 0, tku: 0, shown: false}; }
   if (rd.ps && rdSumN !== rd.n && rd.ph === 'roll') {
     rdSumN = rd.n;
     if (me && !me.finished) { rdsLockStart(rd.n); rdsOpen(rd.n - 1, rd.ps); }
     else { rdLastSum = {n: rd.n - 1, ps: rd.ps}; const sb = $('#sumBtn'); if (sb) sb.hidden = false; }   // 관람 중이면 화면을 덮지 않고 '지난 라운드 보기' 버튼으로만 열어요
   }
+  if (rd.bg && rd.bg.length && bgShownN !== rd.n) { bgShownN = rd.n; bgOpen(rd.n - 1, rd.bg); }   // 큰 사건은 정리 카드 위에 팝업으로 한 번 더 알려요 (관람 중인 사람도 봐요)
   if (rd.ph === 'play' && rdsS) rdsClose();   // 룰렛 결과가 나오면 정리 카드는 닫아요
   if (rdsS) rdsFoot();
   if (rd.ph === 'play' && !rdMine.shown) {
@@ -3594,12 +3671,13 @@ function rdSendPu(){
   if (rdMine.fin) rdSendPe();
   rdMine.q++; rdLastPu = Date.now();
   const d = {g: G.gid, k: 'pu', n: rdMine.n, i: p.id, q: rdMine.q, u: myUid, fin: rdMine.fin ? 1 : 0};
-  if (rdMine.fin) { d.x = rdMine.xs; d.fs = rdMine.fs; }
+  if (rdMine.fin) { d.x = rdMine.xs; d.fs = rdMine.fs; if (rdMine.bg && rdMine.bg.length) d.bg = rdMine.bg; }
   if (isHost()) { rdHostPu(d); return; }
   if (!rm) return;
   d.r = packG({players: [p]}).players[0];
   let js = JSON.stringify(d);
   while (utf8len(js) > 3700 && d.ln && d.ln.length) { d.ln.pop(); js = JSON.stringify(d); }
+  if (utf8len(js) > 3700 && d.bg) { d.bg = d.bg.map(x => Object.assign({}, x, {m: []})); js = JSON.stringify(d); }
   rm.emit('ev', d).catch(() => {});
 }
 function rdPush(){
@@ -3701,6 +3779,45 @@ function rdsOpen(n, ps, idx){
   rdsRender(); rdsEl('rds').hidden = false;
   const nx = rdsEl('rdsNext'); if (nx && !isTyping()) nx.focus({preventScroll: true});
 }
+/* ----- 큰 사건 팝업 (라운드 정리 카드가 뜬 뒤 모두에게) ----- */
+function bgInfo(b){
+  const who = (G.players.find(o => o.id === b.w) || {}).name || '';
+  if (b.k === 'W') return {ic: '⚔️', h: '전쟁이 일어났어요!', sub: '큰 사건', b: `남성이면서 체력이 ${WAR_STR} 이상인 직장인은 ${WAR_TURNS}턴 동안 강제로 군인이 되고 월급이 2배가 돼요. 복무하는 동안 승진·시너지·정치·불법 일은 쉬어요.`, none: '징집 대상이 아니에요'};
+  if (b.k === 'L' && b.a.charAt(0) === '~') {
+    const sp = b.a.slice(1).split(':'), e = WORLD.find(w => w.n === sp[0]); if (!e) return null;
+    return {ic: e.ic, h: e.h + '!', sub: '세계 사건', b: e.d(sp[1]), none: '영향 없음'};
+  }
+  if (b.k === 'L') { const l = LAWS.find(x => x.rule === b.a); if (!l) return null; return {ic: '📜', h: l.h + ' 통과!', sub: who ? `${who}님이 통과시킨 법률` : '법률', b: `${l.t} (${l.d})`, none: '해당 없음'}; }
+  if (b.k === 'D') { const t = G.players.find(o => String(o.id) === b.a); return {ic: '🪖', h: '쿠데타 성공!', sub: '큰 사건', b: `${who ? who + '님이 대통령이 되었어요. ' : ''}${t ? t.name + '님은 자리에서 쫓겨났어요.' : ''}`, none: '영향 없음'}; }
+  if (b.k === 'F') return {ic: '⚡', h: String(b.a || '운명의 칸'), sub: `운명의 칸${who ? ' · ' + who + '님' : ''}`, b: String(b.t || ''), none: '영향 없음'};
+  return null;
+}
+function bgRender(){
+  const b = bgQ[bgI], inf = b && G ? bgInfo(b) : null;
+  if (!inf) { if (bgI + 1 < bgQ.length) { bgI++; bgRender(); } else bgClose(); return; }
+  const me = myP(), last = bgI === bgQ.length - 1;
+  const rows = G.players.map(o => {
+    const ls = (b.ls && b.ls[o.id]) || [];
+    const chips = ls.length ? ls.map(x => `<span class="chip ${x.charAt(0) === 'p' ? 'pos' : x.charAt(0) === 'n' ? 'neg' : ''}">${esc(x.slice(1))}</span>`).join('') : `<span class="none">${esc(inf.none)}</span>`;
+    return `<li class="${me && me.id === o.id ? 'me' : ''}">${rdDot(o)}<span class="who">${esc(o.name)}${me && me.id === o.id ? ' <span class="tag me">나</span>' : ''}</span><div class="fx">${chips}</div></li>`;
+  }).join('');
+  $('#bgpS').innerHTML = `<div class="bg-top"><span>라운드 ${bgN} · ${esc(inf.sub)}${bgQ.length > 1 ? ` · ${bgI + 1} / ${bgQ.length}` : ''}</span></div><h2 id="bgpT"><span class="bg-ic" aria-hidden="true">${esc(inf.ic)}</span> ${esc(inf.h)}</h2>${inf.b ? `<div class="body">${esc(inf.b)}</div>` : ''}<ul class="bgl">${rows}</ul><div class="opts"><button type="button" class="opt primary" id="bgpOk"><b>${last ? '확인' : '다음'}</b></button></div>`;
+}
+function bgOpen(n, list){
+  if (!G || G.over || !Array.isArray(list) || !list.length) return;
+  bgQ = list.slice(0, 12); bgI = 0; bgN = n;
+  bgRender();
+  const e = $('#bgp'); if (!e || !bgQ.length) return;
+  e.hidden = false;
+  const ok = $('#bgpOk'); if (ok && !isTyping()) ok.focus({preventScroll: true});
+}
+function bgNext(){
+  if (bgI + 1 >= bgQ.length) { bgClose(); return; }
+  bgI++; bgRender();
+  const ok = $('#bgpOk'); if (ok && !isTyping()) ok.focus({preventScroll: true});
+}
+function bgClose(){ const e = $('#bgp'); if (e) e.hidden = true; bgQ = []; bgI = 0; }
+function bgReset(){ bgClose(); }
 function rdsClose(){ rdsS = null; const e = rdsEl('rds'); if (e) e.hidden = true; const b = $('#sumBtn'); if (b) b.hidden = !(rdLastSum && G && !G.over && G.rd && MODE === 'online'); }   // 닫자마자 '지난 라운드 보기'가 보이게
 function rdsGo(i){
   if (!rdsS) return;
@@ -4091,7 +4208,7 @@ const newerSt = (a, b) => a.tid !== b.tid ? a.tid > b.tid : (a.rev || 0) !== (b.
 function applyG(g, force){
   if (!g || g.ver !== 2) return;
   const same = !!G && g.gid === G.gid;
-  if (!same) { rdMine = null; rdSumN = 0; rdGot = {}; rdX = {}; rdLN = {}; rdAbs = {}; rdEvs = {}; rdPrevPe = null; rdLastSum = null; rdsClose(); }
+  if (!same) { rdMine = null; rdSumN = 0; rdGot = {}; rdX = {}; rdBG = {}; rdLN = {}; rdAbs = {}; rdEvs = {}; rdPrevPe = null; rdLastSum = null; rdsClose(); bgReset(); bgShownN = 0; }
   if (!force && same && !newerSt(g, G)) return;  // 오래된 소식은 무시
   if (acting && !force) {
     const keepRound = same && !!G.rd && !!g.rd && g.rd.n === G.rd.n && g.tid === G.tid && !g.over && meIdx() >= 0;   // 동시 진행 중에는 내 진행을 멈추지 않고 다른 사람 정보만 받아요
@@ -4630,6 +4747,7 @@ const RULES = '<div class="rules">' +
   '<li>유아에서 시작해 <b>300칸</b>을 지나 은퇴, 결승선까지! 끝났을 때 <b>점수가 가장 높은 사람</b>이 승리해요.</li>' +
   '<li>룰렛(1~10)으로 이동해요. <b>금색 칸</b>(입학·졸업·취업·은퇴)은 지나치지 않고 꼭 멈춰요.</li>' +
   '<li><b>🎫 확정권</b>: 한 판에 모두 <b>3장</b>씩 받아요. 룰렛 버튼 옆의 확정권 버튼을 눌러 1~10칸 중 원하는 칸수를 고르면 룰렛 대신 정확히 그만큼 움직여요(고르기 전에 도착하는 칸을 미리 볼 수 있어요). 금색 칸에서는 똑같이 멈추고, 쓴 만큼 옆의 토큰이 줄어들며 다시 채워지지 않아요. 졸업 전 제한 턴 안에 금색 칸에 닿고 싶을 때나, 원하는 칸에 서고 싶을 때 써 보세요.</li>' +
+  '<li><b>📢 큰 사건</b>: 전쟁·법률·세계 사건·쿠데타·운명 칸의 모두 사건이 일어나면, 라운드 정리 카드가 뜬 뒤에 <b>모든 플레이어에게 팝업</b>으로 한 번 더 알려 줘요. 사람마다 실제로 무엇이 바뀌었는지(돈·연봉·징집 등)가 나와요.</li>' +
   '<li>온라인에서는 <b>모두가 동시에</b> 룰렛을 돌리고, 모두 돌리면 각자 동시에 진행해요. 한 라운드가 끝나면 정리창이 떠서 모두의 룰렛 숫자와 사건을 한꺼번에 보여 줘요. 정리창을 읽고 채팅할 시간을 주려고 <b>7초 동안은 룰렛을 돌릴 수 없어요</b> (닫기를 누르면 채팅할 수 있어요). 은퇴 순위는 라운드가 끝날 때 순서대로 정해져요. 방장은 오래 걸리는 사람을 넘길 수 있어요.</li></ul>' +
   '<h3>⏱ 졸업 전 제한</h3><ul>' +
   '<li>금색 칸까지 정해진 턴 안에 도착해야 해요. 초등 2 · 중 3 · 고 5 · 졸업 5턴.</li>' +
@@ -4727,6 +4845,7 @@ function bind(){
   $('#chatinput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('#chatform').requestSubmit(); } });
   document.addEventListener('keydown', e => {
     const tg0 = e.target && e.target.tagName, typingT = tg0 === 'INPUT' || tg0 === 'TEXTAREA' || tg0 === 'SELECT' || !!(e.target && e.target.isContentEditable);
+    if (!$('#bgp').hidden) { if (e.key === 'Escape' || (e.key === 'Enter' && !typingT && !e.repeat)) { e.preventDefault(); bgNext(); } else if (e.code === 'Space') e.preventDefault(); return; }   // 큰 사건 팝업이 열려 있으면 Esc·Enter 로 넘겨요
     if (!$('#tkp').hidden) { if (e.key === 'Escape') { e.preventDefault(); tkClose(); } return; }   // 확정권 창이 열려 있으면 Esc 로 닫아요
     if (rdsS && $('#modal').hidden) {   // 라운드 정리 카드: ← → 로 넘기고 Esc 로 닫아요 (글자를 치는 중에는 ← → 가 커서 이동이에요)
       if (e.key === 'ArrowRight' && !typingT) { e.preventDefault(); rdsGo(rdsS.idx + 1); return; }
@@ -4781,6 +4900,8 @@ function bind(){
   $('#rdsTk').addEventListener('click', tkOpen);
   $('#tkpX').addEventListener('click', tkClose);
   $('#tkp').addEventListener('click', e => { if (e.target === $('#tkp')) tkClose(); });
+  $('#bgpS').addEventListener('click', e => { if (e.target.closest('#bgpOk')) bgNext(); });
+  $('#bgp').addEventListener('click', e => { if (e.target === $('#bgp')) bgNext(); });
   $('#tkpGrid').addEventListener('click', e => { const b = e.target.closest && e.target.closest('.tkp-n'); if (!b) return; tkSel = +b.dataset.n; tkSelRender(); });
   $('#tkpGo').addEventListener('click', () => { const n = tkSel; tkClose(); tkUse(n); });
   $('#skipBtn').addEventListener('click', () => forceSkip());
