@@ -1104,14 +1104,17 @@ const statMul = p => Math.max(1, Math.round(1 + p.pos / 60));
 function addStat(p, i, d, raw){ if (d > 0 && !raw) d *= statMul(p); const before = p.pr[i]; p.pr[i] = clamp(before + d, 0, Math.max(before, statCap(p))); if (p.job === STREAMER && p.pr[i] !== before) syncSal(p); return p.pr[i] - before; }
 /* ---------- 🎥 인터넷 방송 스트리머 ----------
    필요 능력치가 없고 기본 연봉은 0이에요. 대신 연봉이 6개 능력치로 정해져서, 능력치가 오르면 연봉도 오르고 내리면 따라 내려가요.
-   연봉 = 능력치×비중(STREAM_W)의 합 × STREAM_K × 계급 배율(STREAM_RANK) + sa (사건으로 오른 만큼)
+   연봉 = 능력치×비중(여성 STREAM_WF · 남성 STREAM_WM)의 합 × STREAM_K × 계급 배율(STREAM_RANK) + sa (사건으로 오른 만큼)
    능력치가 바뀔 때(addStat) · 취업·승진할 때 · 월급날에 다시 계산해요. TRACKS 의 스트리머 금액은 이제 쓰지 않고 계급 이름만 써요. */
 const STREAMER = '인터넷 방송 스트리머';
-const STREAM_W = [0.5, 1.3, 0.5, 1.3, 0.8, 1.6];   // 체력 센스 지능 외모 성격 유머 (합 6) · 방송은 센스·외모·유머가 특히 잘 먹혀요
+const STREAM_WF = [0.5, 1.6, 0.5, 1.6, 0.8, 1.0];   // 여성: 체력 센스 지능 외모 성격 유머 (합 6) · 센스·외모가 특히 커요
+const STREAM_WM = [0.5, 1.6, 0.5, 1.0, 0.8, 1.6];   // 남성: 센스·유머가 특히 커요 (합 6)
+const STREAM_PT = [1.3, 0.8, 1.3];   // 연애 상대(성별 정보가 없어요)는 외모·성격·유머를 두 성별의 평균으로
+const streamW = p => p && p.sex === 'f' ? STREAM_WF : STREAM_WM;
 const STREAM_K = 30, STREAM_RANK = [1, 1.6, 2.4, 3.4], STREAM_CAP = 20000, STREAM_REF = 2500;   // STREAM_REF: 면접 난이도·자녀 용돈처럼 기준 연봉이 필요한 곳에서만 써요
 const jobRef = j => j[0] === STREAMER ? STREAM_REF : j[1];
 const streamSal = (p, rk, fresh) => {   // fresh: 사건으로 오른 만큼(sa)은 빼고 능력치로만 계산 (직업을 고르기 전에 미리 보여 줄 때)
-  const w = PN.reduce((t, _, i) => t + STREAM_W[i] * Math.max(0, (p.pr && p.pr[i]) || 0), 0), r = STREAM_RANK[clamp(rk == null ? (p.rank || 0) : rk, 0, 3)];
+  const w = PN.reduce((t, _, i) => t + streamW(p)[i] * Math.max(0, (p.pr && p.pr[i]) || 0), 0), r = STREAM_RANK[clamp(rk == null ? (p.rank || 0) : rk, 0, 3)];
   return Math.max(0, Math.min(STREAM_CAP, Math.round(STREAM_K * w * r / 10) * 10) + (fresh ? 0 : (p.sa || 0)));
 };
 function syncSal(p){   // 스트리머의 연봉을 지금 능력치·계급에 맞게 다시 계산해요 (군 복무 중이면 원래 연봉 ws 와 2배 급여를 같이 맞춰요)
@@ -1121,7 +1124,7 @@ function syncSal(p){   // 스트리머의 연봉을 지금 능력치·계급에 
   return true;
 }
 const salFx = (p, s0) => p.job === STREAMER && p.salary !== s0 ? [fxm('연봉 ' + fmtD(p.salary - s0) + ' (능력치 반영)', p.salary - s0)] : [];
-const ptStreamSal = pt => Math.round((STREAM_W[3] * pt[2] + STREAM_W[4] * pt[3] + STREAM_W[5] * pt[4]) * 120 / 10) * 10;   // 상대가 스트리머면 외모·성격·유머로 정해요
+const ptStreamSal = pt => Math.round((STREAM_PT[0] * pt[2] + STREAM_PT[1] * pt[3] + STREAM_PT[2] * pt[4]) * 120 / 10) * 10;   // 상대가 스트리머면 외모·성격·유머로 정해요
 function addCash(p, n){ p.cash += n; if (p.cash < 0) { if (p.pos >= CAREER_STOP) p.debt += -p.cash; p.cash = 0; } }
 function log(msg){
   G.log.unshift(msg); if (G.log.length > 40) G.log.length = 40;
@@ -4788,7 +4791,7 @@ const RULES = '<div class="rules">' +
   '<li>연애는 외모·유머가 높을수록 고백이 잘되고, 성격이 좋을수록 오래가요. 여행지에서는 20% 확률로 외국인을 만나고, 어른 상대 중에는 12% 확률로 어둠의 직업을 가진 사람도 있어요(결혼하면 가끔 붙잡혀요). 고등학교의 연애 칸 3곳(48·55·60번)에 모두 멈추면 아이가 찾아와요.</li>' +
   '<li>고등학교 졸업 후 <b>대학·취업·재수·백수</b> 중 선택해요. 대학원(석사·박사)을 거쳐 교수도 될 수 있어요.</li>' +
   '<li>직업마다 필요한 최소 능력치가 있어요. 조건을 채운 직업만 지원 목록에 나와요.</li>' +
-  '<li><b>🎥 인터넷 방송 스트리머</b>는 필요 능력치가 없어서 누구나 지원할 수 있고, 기본 연봉은 0이에요. 대신 연봉이 <b>6개 능력치</b>(센스·외모·유머가 특히 커요)에 따라 정해져서, 능력치가 오르면 연봉도 오르고 내리면 따라 내려가요. 승진하면 같은 능력치로도 더 많이 벌어요.</li>' +
+  '<li><b>🎥 인터넷 방송 스트리머</b>는 필요 능력치가 없어서 누구나 지원할 수 있고, 기본 연봉은 0이에요. 대신 연봉이 <b>6개 능력치</b>(여성은 센스·외모, 남성은 센스·유머가 특히 커요)에 따라 정해져서, 능력치가 오르면 연봉도 오르고 내리면 따라 내려가요. 승진하면 같은 능력치로도 더 많이 벌어요.</li>' +
   '<li>지도 곳곳의 <b>⚡ 운명 칸</b>은 늘 같은 자리예요. 멈추면 룰렛을 돌려 상대의 돈을 빼앗거나 선물하고, 모두가 벌거나 잃기도 해요.</li>' +
   '<li>취업한 뒤에는 사건 칸에서 가끔 <b>기부 이벤트</b>가 나와요. 기부하면 돈이 줄고 성격·외모·유머가 올라요 (많이 낼수록 더 올라요).</li>' +
   '<li>직업은 사람마다 달라야 하고, 사건 칸에서 승진 기회가 나와요. 대학이 필요 없는 직업은 승진을 <b>최대 3번</b>까지 할 수 있지만, 3번째 승진은 기회도 드물고 성공 확률도 매우 낮아요. 연애는 고등학교부터 가능해요.</li>' +
