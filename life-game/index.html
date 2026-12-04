@@ -2765,7 +2765,32 @@ async function coupEvent(p){
   await applyJob(p, {title: `${p.name}님, 새 직업을 골라요`, body: '군에서 쫓겨난 뒤 새 출발을 해야 해요. 장교는 다시 할 수 없어요.', safe: true, skip: false, ex: ['장교']});
   return true;
 }
+/* ---------- ☢️ 핵전쟁 ----------
+   사건 칸에 멈출 때마다 NUKE_P(0.1%) 확률로 핵전쟁이 일어나요. 일어나는 순간 게임이 끝나고, 아직 끝내지 못한 사람도 지금까지의 점수 그대로 순위를 가려요.
+   한 컴퓨터 모드: 카드를 보여 준 뒤 남은 진행을 건너뛰고 바로 결과 화면으로 가요(NUKE_END 신호).
+   온라인 동시 진행: 효과 'N' 을 방장에게 보내고, 방장이 라운드를 정리할 때 게임을 끝내요(G.nuke 에 일으킨 사람 이름을 남겨 결과 화면에 보여 줘요). */
+const NUKE_P = 0.001;
+const NUKE_END = {nuke: true};
+const NUKE_STORY = [n => `${n}님이 사건 칸에 멈춘 바로 그때, 하늘이 새하얗게 번쩍였어요. 세계 곳곳에서 핵미사일이 날아오르고 도시의 불이 하나둘 꺼졌어요.`,
+  n => `뉴스 속보가 흘러나왔어요. "핵 보복 공격이 시작되었습니다." ${n}님도, 다른 사람들도 하던 일을 멈추고 하늘만 바라보았어요.`,
+  n => `두 나라의 협상이 끝내 결렬됐어요. 경고음이 울리고 버튼이 눌리자 수평선 너머로 거대한 버섯구름이 피어올랐어요. ${n}님은 말없이 그 장면을 바라보았어요.`];
+async function nukeEvent(p){
+  if (!G || G.over || G.nuke) return false;
+  const online = G.rd && MODE === 'online', story = pickOne(NUKE_STORY)(p.name);
+  log(`☢️ 핵전쟁이 일어났어요 · ${p.name}님이 사건 칸에 멈춘 순간 게임이 끝나요`);
+  if (online) {
+    rdAll('N', 'n');   // 방장이 라운드를 정리할 때 게임을 끝내요
+    try { rdAnnounce(`☢️ 핵전쟁이 일어났어요! ${p.name}님의 사건 칸 · 이번 라운드가 끝나면 게임이 끝나요`); } catch (e) {}
+    await ok('☢️ 핵전쟁이 일어났어요!', `${story} 더 이상 인생을 이어 갈 수 없어요. 이번 라운드가 끝나면 게임이 끝나고, 지금까지 쌓은 점수로 순위를 가려요.`, [fxm('게임이 곧 끝나요', -1), fxm('지금까지의 점수로 순위를 가려요', 0)]);
+    return true;
+  }
+  broadcast('☢️ 핵전쟁이 일어났어요! 게임이 여기서 끝나요', 4200);
+  await ok('☢️ 핵전쟁이 일어났어요!', `${story} 더 이상 인생을 이어 갈 수 없어요. 게임은 여기서 끝나고, 지금까지 쌓은 점수로 순위를 가려요.`, [fxm('게임이 그대로 끝나요', -1), fxm('지금까지의 점수로 순위를 가려요', 0)]);
+  G.nuke = p.name; G.over = true; G.tid++; G.pending = ''; G.spin = null;
+  throw NUKE_END;
+}
 async function eventTile(p){
+  if (Math.random() < NUKE_P && await nukeEvent(p)) return;   // 아주 드물게(0.1%) 핵전쟁이 일어나 게임이 그 자리에서 끝나요
   if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired && Math.random() < WAR_P && await warEvent(p)) return;   // 취업한 뒤 아주 드물게 전쟁이 일어나 남성 직장인이 군인으로 징집돼요
   if (coupTarget(p) && Math.random() < COUP_P && await coupEvent(p)) return;   // 장교가 있고 다른 사람 중에 대통령이 있으면 가끔 쿠데타 기회가 나와요
   if (p.pos >= JOB_STOP && p.pos < RETIRE && !p.retired && worldCount() < WORLD_MAX && Math.random() < WORLD_P && await worldEvent(p)) return;   // 가끔 모든 플레이어에게 영향을 주는 세계 사건이 일어나요 (호황·불황·집값·금리·팬데믹 …)
@@ -3658,7 +3683,7 @@ async function runTurn(fn){
   let aborted = false, crashed = false;
   const tid0 = G ? G.tid : 0;
   try { await fn(); }
-  catch (e) { if (e !== ABORT) { crashed = true; try { console.error(e); } catch (x) {} } else aborted = true; }
+  catch (e) { if (e === NUKE_END) { /* 핵전쟁: 남은 진행 없이 결과 화면으로 */ } else if (e !== ABORT) { crashed = true; try { console.error(e); } catch (x) {} } else aborted = true; }
   finally { acting = false; renderLive(null); }
   const wasAborted = abortFlag; abortFlag = false;
   if (crashed && !aborted && !wasAborted) {   // 예상 못 한 오류가 나도 게임이 멈추지 않고 다음 사람으로 넘어가요
@@ -3863,8 +3888,9 @@ function bgClean(arr, n){   // 방장: 받은 보고를 검사해요 (범위가 
 function rdQ(t, op, v){ if (rdMine && rdMine.xs.length < 40) rdMine.xs.push([t, op, v]); }
 function rdCash(o, n){ if (G.rd && MODE === 'online' && o !== myP()) rdQ(o.id, 'c', n); else addCash(o, n); }
 function rdAll(op, v){ if (G.rd && MODE === 'online') rdQ('*', op, v); }
-const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l' || x[1] === 't') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || ((x[1] === 'L' || x[1] === 'W' || x[1] === 'D') && typeof x[2] === 'string' && x[2].length < 20) || (x[1] === 'S' && typeof x[2] === 'string' && /^[0-5]:\d{1,2}$/.test(x[2])));
+const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l' || x[1] === 't') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || ((x[1] === 'L' || x[1] === 'W' || x[1] === 'D' || x[1] === 'N') && typeof x[2] === 'string' && x[2].length < 20) || (x[1] === 'S' && typeof x[2] === 'string' && /^[0-5]:\d{1,2}$/.test(x[2])));
 function rdApplyX(a, x){
+  if (x[1] === 'N') { if (!G.nuke) { G.nuke = a.name; log(`☢️ 핵전쟁이 일어났어요 · ${a.name}님이 사건 칸에 멈춘 순간 게임이 끝나요`); } return; }   // 핵전쟁: 라운드 정리에서 게임을 끝내요
   const tg = x[0] === '*' ? G.players.filter(o => o !== a) : G.players.filter(o => o.id === x[0] && o !== a);
   tg.forEach(o => {
     if (x[1] === 'c') addCash(o, x[2]);
@@ -3933,7 +3959,7 @@ function rdSettle(){
   });
   const ps = act.map(p => ({i: p.id, r: rd.rl[p.id] === undefined ? 0 : rd.rl[p.id], a: rd.b[p.id][0], b: p.pos, c: Math.round((p.cash - p.debt) - rd.b[p.id][1]), l: (extra[p.id] || []).slice(0, 3), f: p.finished ? 1 : 0, t: (rd.tk && rd.tk[p.id]) ? 1 : 0}));   // 3) 라운드 정리
   rdLN = {}; rdGot = {};
-  if (G.players.every(p => p.finished)) { G.over = true; G.tid++; rdFlushSoon(true); return; }
+  if (G.nuke || G.players.every(p => p.finished)) { G.over = true; G.tid++; G.pending = ''; rdFlushSoon(true); return; }   // 핵전쟁이 일어났거나 모두 끝냈으면 게임 끝
   G.rd = rdNewRound(rd.n + 1, ps);
   if (big.length) G.rd.bg = big.slice(0, 12);
   G.tid++; G.pending = '';
@@ -4442,7 +4468,7 @@ function renderResult(){
   else if (isHost()) actions = '<button type="button" class="btn primary" id="again">같은 방에서 한 판 더</button><button type="button" class="btn" id="reset">방 나가기</button>';
   else actions = '<button type="button" class="btn" id="reset">방 나가기</button><span class="hint">방장이 다시 시작하면 대기실로 돌아가요.</span>';
   $('#result').innerHTML =
-    `<h1>${esc(w.p.name)}님이 가장 알찬 인생을 살았어요</h1><p class="note">총점 ${fp(w.total)}점${G.players.some(q => !q.finished) ? ' · 방장이 게임을 중간에 끝내서 지금까지의 점수로 계산했어요.' : ''}</p>` +
+    `<h1>${esc(w.p.name)}님이 가장 알찬 인생을 살았어요</h1><p class="note">총점 ${fp(w.total)}점${G.nuke ? ` · ☢️ ${esc(G.nuke)}님이 사건 칸에 멈춘 순간 핵전쟁이 일어나 게임이 끝났어요. 지금까지의 점수로 계산했어요.` : G.players.some(q => !q.finished) ? ' · 방장이 게임을 중간에 끝내서 지금까지의 점수로 계산했어요.' : ''}</p>` +
     '<div class="scroll"><table><thead><tr><th>순위</th><th>플레이어</th><th>돈</th><th>학업·능력</th><th>결혼·연애</th><th>자녀</th><th>직업·집</th><th>총점</th></tr></thead><tbody>' +
     rows.map((r, i) => `<tr class="${i === 0 ? 'win' : ''}"><td>${i + 1}</td>` +
       `<td><span class="dot sm" style="background:var(--p${pc(r.p)})">${esc(initial(r.p))}</span>${esc(r.p.name)}${i === 0 ? '<span class="fwe">🎆</span>' : ''}<small>${esc(jobTitle(r.p))}</small></td>` +
@@ -5180,6 +5206,7 @@ const RULES = '<div class="rules">' +
   '<li><b>전쟁</b>: 취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 ' + WAR_STR + ' 이상인 직장인은 ' + WAR_TURNS + '턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요. 군인으로 있는 동안은 승진, 직업 시너지, 정치 활동, 불법 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 은퇴가 가까운 사람은 징집되지 않아요. 전쟁은 한 게임에 최대 ' + WAR_WARS + '번까지만 일어나고, 한 사람이 징집되는 것도 최대 ' + WAR_MAX + '번이에요.</li>' +
   '<li><b>세계 사건</b>: 취업한 사람이 사건 칸에 멈추면 가끔(' + Math.round(WORLD_P * 100) + '%) 모든 플레이어에게 영향을 주는 사건이 일어나요. 경제 호황·불황, 집값 폭등·폭락, 금리 인상·인하, 팬데믹, 태풍·폭우 피해, 복권 열풍, 재난지원금, AI 혁명, 부유세, 월드컵·문화 축제·달리기 열풍, 유가 폭등·한류 열풍·해킹 사고·대지진·코인 광풍·베이비붐·올림픽·e스포츠 열풍 같은 ' + WORLD.length + '가지가 있어요. 집이 있는지, 빚이 있는지, 일을 하는지, 체력이 어떤지, 어떤 직업인지에 따라 이득을 보는 사람과 손해를 보는 사람이 갈려요. 한 게임에 최대 ' + WORLD_MAX + '번까지, 같은 사건은 한 번만 일어나요.</li>' +
   '<li><b>쿠데타</b>: 장교가 있고 다른 플레이어 중에 대통령이 있으면, 장교가 사건 칸에 멈췄을 때 가끔(' + Math.round(COUP_P * 100) + '%) 쿠데타를 일으킬 기회가 나와요. 룰렛에서 소위 3 · 소령 4 · 대령 5 이하가 나오면 성공해서 장교가 대통령이 되고, 원래 대통령은 쫓겨나 새 직업을 골라요. 실패하면 군에서 쫓겨나 직업을 새로 구해야 해요. 전쟁 중인 군인은 쿠데타를 일으킬 수 없어요.</li>' +
+  '<li><b>핵전쟁</b>: 누구든 사건 칸에 멈출 때마다 ' + (NUKE_P * 100).toFixed(1) + '% 확률로 핵전쟁이 일어나요. 일어나는 순간 게임이 그 자리에서 끝나고, 아직 끝내지 못한 사람도 지금까지의 점수 그대로 순위를 가려요. (온라인 동시 진행에서는 그 라운드가 끝나면 게임이 끝나요)</li>' +
   '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 17개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커·마피아는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 그중 <b>마피아</b>는 돈이 아니라 <b>상대의 가장 높은 능력치</b>를 빼앗아요. 정산일마다 최대 2명에게서 그 능력치의 10%(1~4점)를 빼앗고, 빼앗은 만큼 내 같은 능력치가 올라요(능력치가 3 이상인 사람만 노릴 수 있어요). <b>성인 배우</b>는 <b>반대 성별 플레이어</b>에게서만(최대 2명) 돈을 가져오는 대신 걸릴 확률이 20%로 낮고, 가족 칸에서 배우자가 있을 때 <b>아이가 태어날 확률이 50%에서 80%로</b> 올라요. 가져오는 돈은 <b>외모와 센스</b>의 평균이 12일 때가 기본이고, 높을수록 늘어나 최대 1.6배(평균 30 이상), 낮으면 줄어 최소 0.6배예요. 반대 성별 플레이어가 없으면 고를 수 없어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 단 <b>마약왕은 예외</b>라서, 대신 걸릴 확률이 40%에서 시작해 일을 벌일 때마다 10%p씩 올라가요(최대 90%). 붙잡히면 다시 40%에서 시작해요. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 한편 어둠의 직업은 사건 칸에 멈추면 약 30% 확률로 <b>큰 건</b>이 터져서, 다른 사람의 돈이 아니라 바깥에서 들어오는 돈을 기본 수입의 0.8~1.6배만큼 받아요(붙잡힐 일이 없어요). 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 ' + PRES_TURNS + '턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
