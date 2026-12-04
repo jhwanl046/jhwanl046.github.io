@@ -710,7 +710,9 @@ const DARK = [
   {n:'화류계 뒷손', e:'🍸', base:3600, c:3, kind:'rand', k:2, pct:0.17, min:450, cap:4300, req:{3:3,5:2}, z:['큰손들이 몰린 밤이었어요. 룸마다 술병이 쌓이고 뒷돈이 두둑이 오갔어요.', '새 가게의 이권을 정리해 주고 소개비를 한꺼번에 받았어요.'], d:'유흥가의 뒷배를 맡아요. 무작위 2명이 밤새 쓰고 간 돈에서 자릿세와 뒷돈을 두둑이 챙겨요.', w:'유흥가 자릿세와 뒷돈을 챙겼어요.'},
   {n:'밀수왕', e:'🚢', base:4300, c:4, kind:'pick', k:1, need:5, pct:0.28, min:700, cap:12000, req:{0:3,2:3}, z:['새벽 항구에 비밀 화물이 무사히 도착했어요. 귀한 물건이 비싸게 팔려 나갔어요.', '세관이 한눈판 사이 컨테이너가 통째로 빠져나갔어요.'], d:'비밀 항로로 들여온 귀한 물건을 한 명에게 비싸게 넘겨요. 룰렛 5 이하가 나와야 거래가 성사돼요.', w:'비밀 항로로 들여온 물건을 비싸게 넘겼어요.'},
   {n:'조직 보스', e:'🕴️', base:4300, c:4, kind:'work', k:3, pct:0.7, min:450, cap:3600, req:{0:4,4:3}, z:['조직 사업이 두루 잘돼 상납금이 한꺼번에 몰렸어요.', '큰 이권 싸움에서 이기고 구역을 넓혔어요. 새 구역에서 첫 상납이 들어왔어요.'], d:'조직을 이끌며 직장인 최대 3명에게 상납금을 받아요. 연봉이 높을수록 많이 걷히지만 눈에 확 띄어요.', w:'조직원들을 시켜 상납금을 걷었어요.'},
-  {n:'협박 브로커', e:'🗝️', base:4000, c:5, kind:'pick', k:1, need:4, pct:0.35, min:1100, cap:14000, req:{2:3,1:3}, z:['오래 쥐고 있던 약점이 드디어 값을 했어요. 입막음 값이 한꺼번에 들어왔어요.', '새로 손에 넣은 비밀 자료가 큰 값에 팔렸어요.'], d:'약점을 쥔 한 명에게 입막음 값을 요구해요. 룰렛 4 이하가 나와야 통하지만 성공하면 가장 큰 한탕이에요.', w:'약점을 들이밀고 입막음 값을 받아냈어요.'}
+  {n:'협박 브로커', e:'🗝️', base:4000, c:5, kind:'pick', k:1, need:4, pct:0.35, min:1100, cap:14000, req:{2:3,1:3}, z:['오래 쥐고 있던 약점이 드디어 값을 했어요. 입막음 값이 한꺼번에 들어왔어요.', '새로 손에 넣은 비밀 자료가 큰 값에 팔렸어요.'], d:'약점을 쥔 한 명에게 입막음 값을 요구해요. 룰렛 4 이하가 나와야 통하지만 성공하면 가장 큰 한탕이에요.', w:'약점을 들이밀고 입막음 값을 받아냈어요.'},
+  /* 마피아: 돈이 아니라 상대의 가장 높은 능력치를 빼앗아요 (kind:'stat'). 상대 한 명당 그 능력치의 pct 만큼(min~cap 점) 빼앗고, 빼앗은 만큼 내 같은 능력치가 올라요. */
+  {n:'마피아', e:'🤵', base:3700, c:3, kind:'stat', k:2, pct:0.1, min:1, cap:4, req:{4:4,3:3}, z:['구역 상인들이 한꺼번에 보호비를 내밀었어요. 양복 입은 부하들이 줄지어 서 있었더니 협상이 순식간에 끝났어요.', '새로 연 클럽 개업식에 귀빈으로 초대받았어요. 축하금 봉투가 두툼하게 쌓였어요.'], d:'상대 최대 2명의 가장 높은 능력치를 협박으로 빼앗아 내 것으로 만들어요. 돈은 털지 않아요.', w:'"우리 구역에서 그 재주는 이제 우리 거야." 협박과 회유로 상대의 기를 꺾고 재주를 가로챘어요.'}
 ];
 const HR_C = 3;   // 걸릴 확률 30% 이상이면 고위험·고수익
 const takeMax = d => d.c >= HR_C ? 0.4 : 0.3;   // 한 번에 상대 현금의 30%까지만(고위험·고수익 직업은 40%까지) 털 수 있어요
@@ -736,7 +738,12 @@ const ARREST_3 = ['같은 사람을 세 번이나 털다니, 이쯤 되면 피�
 const ESCAPE_T = ['경찰이 코앞까지 왔지만 골목 모퉁이에서 가까스로 따돌렸어요.', '모자를 눌러쓰고 인파 속으로 섞여서 무사히 빠져나갔어요.', '순찰차가 지나가는 동안 숨을 참았더니 그냥 지나갔어요.', '증거가 하나도 남지 않았어요. 오늘도 운이 좋았어요.'];
 const MISS_T = ['상대가 의심하는 눈치를 보여서 얼른 물러났어요. 빈손으로 돌아왔어요.', '막판에 일이 틀어졌어요. 다행히 들키지는 않았어요.', '상대가 너무 똑똑했어요. 이번엔 허탕이에요.'];
 const SURR_T = ['경찰서 앞을 세 바퀴 돌다가 결국 문을 열었어요. "자수하러 왔습니다." 형사님이 커피를 건네 줬어요.', '밤새 잠을 못 자고 아침 일찍 찾아갔어요. 선처를 받아 벌금만 내고 풀려났어요.'];
+const STEAL_MIN = 3;   // 가장 높은 능력치가 이 점수 이상인 사람만 빼앗을 수 있어요
+const topStat = o => { const pr = o.pr || [], m = Math.max(0, ...pr); if (m < STEAL_MIN) return -1; const c = []; pr.forEach((v, i) => { if (v === m) c.push(i); }); return pickOne(c); };   // 가장 높은 능력치 (같으면 그중 무작위)
+const stealAmt = (o, d) => { const si = topStat(o); return si < 0 ? {o, si, amt: 0} : {o, si, amt: Math.min(o.pr[si], clamp(Math.round(o.pr[si] * d.pct), d.min, d.cap))}; };
+const stealTxt = t => `${PN[t.si]} ${t.amt}점`;
 function darkCands(p, d){
+  if (d.kind === 'stat') return G.players.filter(o => o !== p && !o.finished && o.pos >= JOB_STOP && Math.max(0, ...(o.pr || [])) >= STEAL_MIN);
   const base = G.players.filter(o => o !== p && !o.finished && o.pos >= JOB_STOP && o.cash >= 200);
   if (d.kind === 'house') return base.filter(o => o.house);
   if (d.kind === 'debt') return base.filter(o => o.debt > 0);
@@ -751,7 +758,8 @@ function darkAmt(o, d){
   return Math.min(a, Math.floor(o.cash * takeMax(d) / 10) * 10);   // 한 번에 상대 돈의 30%(고위험 40%)까지만 털 수 있어요
 }
 function darkPlan(p, d){
-  let c = darkCands(p, d).map(o => ({o, amt: darkAmt(o, d)})).filter(t => t.amt >= 50);
+  const st = d.kind === 'stat';
+  let c = darkCands(p, d).map(o => st ? stealAmt(o, d) : {o, amt: darkAmt(o, d)}).filter(t => t.amt >= (st ? 1 : 50));
   if (d.kind === 'pick' || d.kind === 'gamble') return c;
   if (d.kind === 'rich') c = c.slice(0, 1);
   else if (d.kind !== 'all') { const sh = shuffle(c.slice()).sort((a, b) => darkCnt(p, a.o) - darkCnt(p, b.o)), ok2 = sh.filter(t => !darkLim(d) || darkCnt(p, t.o) < darkLim(d) - 1); c = (ok2.length ? ok2 : sh).slice(0, d.k); }   // 아직 덜 턴 사람부터 골라요
@@ -765,10 +773,18 @@ function darkTake(p, o, amt){   // 훔치기: 온라인 동시 진행에서는 �
   p.dv = Object.assign({}, p.dv); p.dv[o.id] = darkCnt(p, o) + 1;
   return amt;
 }
+function darkSteal(p, o, si, n){   // 능력치 빼앗기: 온라인 동시 진행에서는 상대 몫을 라운드가 끝날 때 방장이 빼요
+  n = Math.min(n, Math.max(0, o.pr[si] || 0));
+  if (G.rd && MODE === 'online' && o !== myP()) rdQ(o.id, 'S', si + ':' + n);
+  else addStat(o, si, -n, true);
+  const g = addStat(p, si, n, true);
+  p.dv = Object.assign({}, p.dv); p.dv[o.id] = darkCnt(p, o) + 1;
+  return {lost: n, gain: g};
+}
 async function darkOffer(p){
   const go = await ask({title: `${p.name}님 앞에 수상한 사람이 나타났어요`, pend: '갈림길에 선',
-    body: '"취업이 잘 안 풀린다며? 면접 같은 건 없어. 대신 남의 주머니를 털어야 해." 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만, 걸리면 벌금과 감옥, 전과가 남아요. 같은 사람을 세 번 털면 무조건 붙잡혀요.',
-    buttons: [{label: '정직하게 다시 도전한다', sub: '차례 2번마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 15개 중에서 고르기', value: true, dark: true}]});
+    body: '"취업이 잘 안 풀린다며? 면접 같은 건 없어. 대신 남의 주머니를 털어야 해." 어둠의 직업 16개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈이나 능력치를 털어서 벌지만, 걸리면 벌금과 감옥, 전과가 남아요. 같은 사람을 세 번 털면 무조건 붙잡혀요.',
+    buttons: [{label: '정직하게 다시 도전한다', sub: '차례 2번마다 구직에 도전해요 · 어둠의 루트는 다음 구직 때도 고를 수 있어요', value: false, primary: true}, {label: '🕶️ 어둠의 루트로 간다', sub: '면접 없이 바로 시작해요 · 직업 16개 중에서 고르기', value: true, dark: true}]});
   return go ? darkJoin(p) : false;
 }
 async function darkJoin(p){
@@ -778,7 +794,7 @@ async function darkJoin(p){
   if (!pool.length) return false;
   const buttons = pool.map((d, i) => ({label: d.e + ' ' + d.n, sub: `${d.c >= HR_C ? '고위험 · 고수익 · ' : ''}기본 수입 ${fmt(d.base)} · 걸릴 확률 ${d.c * 10}%${d.up ? '에서 시작해 점점 상승' : ''} · 필요 ${darkReq(d)} · ${d.d}`, value: i, dark: true}));
   buttons.push({label: '돌아가기', sub: '정직하게 다시 도전해요', value: -1});
-  const k = await ask({title: `${p.name}님, 어떤 어둠의 직업을 고를까요?`, pend: '어둠의 직업을 고르는', body: `면접은 없어요. 정산일마다 기본 수입에 더해 다른 플레이어의 돈을 털고, 사건 칸에서는 가끔 큰 건이 터져 돈을 크게 벌어요. 같은 사람을 세 번 털면 무조건 붙잡혀요(마약왕은 예외). 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`, buttons});
+  const k = await ask({title: `${p.name}님, 어떤 어둠의 직업을 고를까요?`, pend: '어둠의 직업을 고르는', body: `면접은 없어요. 정산일마다 기본 수입에 더해 다른 플레이어의 돈을 털고(마피아는 능력치를 빼앗고), 사건 칸에서는 가끔 큰 건이 터져 돈을 크게 벌어요. 같은 사람을 세 번 털면 무조건 붙잡혀요(마약왕은 예외). 능력치 조건을 채운 직업 ${pool.length}개만 보여요.`, buttons});
   if (k < 0 || !pool[k]) return false;
   const d = pool[k];
   p.job = d.n; p.salary = d.base; p.rank = 0; p.dv = {}; render();
@@ -809,11 +825,11 @@ async function darkWork(p){
     const warn = t => darkLim(d) && darkCnt(p, t.o) >= darkLim(d) - 1 ? ` · ⚠️ ${NTH(darkLim(d))} 번째라 무조건 붙잡혀요` : darkCnt(p, t.o) ? ` · ${darkCnt(p, t.o)}번 털었어요` : '';
     const buttons = [];
     if (plan.length) buttons.push(pickKind ? {label: d.e + ' 한 명을 노린다', sub: `${d.need ? '룰렛 ' + d.need + ' 이하면 성공 · ' : ''}걸릴 확률 ${chance * 10}%${cop} · 노릴 수 있는 사람 ${plan.length}명`, value: 'go', primary: true, dark: true}
-      : {label: d.e + ' 일을 벌인다', sub: plan.map(t => `${t.o.name}님 약 ${fmt(t.amt)}${warn(t)}`).join(' / ') + ` · 걸릴 확률 ${chance * 10}%${cop}${d.up && darkHauls(p) ? ` (${darkHauls(p)}번 벌여서 올랐어요)` : ''}`, value: 'go', primary: true, dark: true});
+      : {label: d.e + ' 일을 벌인다', sub: plan.map(t => d.kind === 'stat' ? `${t.o.name}님의 ${stealTxt(t)}${warn(t)}` : `${t.o.name}님 약 ${fmt(t.amt)}${warn(t)}`).join(' / ') + ` · 걸릴 확률 ${chance * 10}%${cop}${d.up && darkHauls(p) ? ` (${darkHauls(p)}번 벌여서 올랐어요)` : ''}`, value: 'go', primary: true, dark: true});
     buttons.push({label: '이번엔 몸을 사린다', sub: '아무것도 하지 않고 기본 수입만 받아요', value: 'rest', primary: !plan.length});
     buttons.push({label: '자수하고 새 출발', sub: `벌금 ${fmt(Math.max(150, Math.round(darkFine(p) / 2 / 10) * 10))} · 직업을 내려놓고 정직하게 · 전과는 늘지 않아요`, value: 'surr'});
     const v = await ask({title: `${d.e} ${p.name}님, 오늘의 일감`, pend: '어둠의 일을 고민하는',
-      body: plan.length ? `${d.d} ${darkRule(p, d)}` : `${d.d} 그런데 지금은 털 만한 사람이 없어요. (조건에 맞고 돈이 200만원 이상인 사람)`, buttons});
+      body: plan.length ? `${d.d} ${darkRule(p, d)}` : `${d.d} 그런데 지금은 ${d.kind === 'stat' ? '빼앗을 만한 사람이 없어요. (능력치가 ' + STEAL_MIN + ' 이상인 사람)' : '털 만한 사람이 없어요. (조건에 맞고 돈이 200만원 이상인 사람)'}`, buttons});
     if (v === 'rest') { log(`${p.name}님은 이번엔 몸을 사렸어요.`); return; }
     if (v === 'surr') { await darkSurrender(p); return; }
     let targets = plan;
@@ -833,16 +849,19 @@ async function darkWork(p){
         return;
       }
     }
-    let got = 0; const lines = [];
-    targets.forEach(t => { const a = darkTake(p, t.o, t.amt); t.got = a; got += a; lines.push(`${t.o.name}님 -${fmt(a)}`); });
+    let got = 0; const lines = [], gains = [0, 0, 0, 0, 0, 0];
+    if (d.kind === 'stat') targets.forEach(t => { const r = darkSteal(p, t.o, t.si, t.amt); t.got = r.lost; t.gain = r.gain; gains[t.si] += r.gain; got += r.gain; lines.push(`${t.o.name}님의 ${PN[t.si]} -${r.lost}`); });
+    else targets.forEach(t => { const a = darkTake(p, t.o, t.amt); t.got = a; got += a; lines.push(`${t.o.name}님 -${fmt(a)}`); });
     render();
     const third = !!darkLim(d) && targets.some(t => darkCnt(p, t.o) >= darkLim(d));
     if (d.up) p.dv = Object.assign({}, p.dv, {h: darkHauls(p) + 1});   // 이번 일감으로 다음 번 걸릴 확률이 한 칸 올라요
-    log(`${p.name}님(${d.n})이 ${targets.map(t => t.o.name + '님').join(', ')}에게서 ${fmt(got)}을 털었어요.`);
-    broadcast(`${d.e} ${p.name}님(${d.n})이 ${targets.map(t => t.o.name + '님').join(', ')}의 돈 ${fmt(got)}을 털었어요`, 3000);
+    const stl = d.kind === 'stat';
+    log(stl ? `${p.name}님(${d.n})이 ${targets.map(t => `${t.o.name}님의 ${PN[t.si]} ${t.got}점`).join(', ')}을 빼앗았어요.` : `${p.name}님(${d.n})이 ${targets.map(t => t.o.name + '님').join(', ')}에게서 ${fmt(got)}을 털었어요.`);
+    broadcast(stl ? `${d.e} ${p.name}님(${d.n})이 ${targets.map(t => `${t.o.name}님의 ${PN[t.si]} ${t.got}점`).join(', ')}을 빼앗았어요` : `${d.e} ${p.name}님(${d.n})이 ${targets.map(t => t.o.name + '님').join(', ')}의 돈 ${fmt(got)}을 털었어요`, 3000);
     const safe = 10 - chance;
-    await ok(`${d.e} ${d.n}의 수확`, `${d.w} ${lines.join(' · ')}.${third ? ` 그런데 같은 사람을 ${NTH(darkLim(d))} 번째 털었어요. 이번엔 피할 수 없어요!` : ` 경찰이 눈치챘어요! 룰렛 ${safe} 이하가 나오면 무사히 도망쳐요.`}`,
-      [fxm('+' + fmt(got), 1), ...targets.map(t => fxm(t.o.name + ' -' + fmt(t.got), -1))]);
+    await ok(`${d.e} ${d.n}의 수확`, `${d.w} ${lines.join(' · ')}.${third ? ` 그런데 ${stl ? '같은 사람의 능력치를' : '같은 사람을'} ${NTH(darkLim(d))} 번째 ${stl ? '빼앗았어요' : '털었어요'}. 이번엔 피할 수 없어요!` : ` 경찰이 눈치챘어요! 룰렛 ${safe} 이하가 나오면 무사히 도망쳐요.`}`,
+      stl ? [...gains.map((g, i) => g ? fxm(PN[i] + ' +' + g, 1) : null).filter(Boolean), ...targets.map(t => fxm(t.o.name + ' ' + PN[t.si] + ' -' + t.got, -1))]
+        : [fxm('+' + fmt(got), 1), ...targets.map(t => fxm(t.o.name + ' -' + fmt(t.got), -1))]);
     if (third) { await darkArrest(p, d, true); return; }
     const r2 = await rollDie(p, '검거 룰렛', safe);
     if (r2 > safe) { await darkArrest(p, d, false); return; }
@@ -2620,20 +2639,21 @@ const SYN = [
   [['밀수왕'], ['요리사'], '희귀 식재료', (a, b) => `${a}님이 몰래 들여온 희귀 식재료로 ${b}님이 특별 코스를 선보였어요. 예약이 줄줄이 밀렸어요.`, .4, .4],
   [['화류계 뒷손'], ['가수', '개그맨'], '야간 공연 섭외', (a, b) => `${a}님이 ${b}님을 유흥가 야간 무대에 섭외했어요. 공연료와 팁이 쏟아졌어요.`, .45, .4],
   [['화류계 뒷손'], ['미용사'], '단골 소개', (a, b) => `${a}님이 가게 손님들을 ${b}님의 미용실로 소개해 줬어요. 소개비와 예약이 늘었어요.`, .4, .4],
-  [['조직 보스'], ['건축가'], '재개발 이권', (a, b) => `${a}님이 낡은 동네의 철거를 정리해 줬고 ${b}님은 재개발 설계를 따냈어요. 이권을 나눠 가졌어요.`, .5, .4],
-  [['조직 보스'], ['변호사'], '법률 방패', (a, b) => `${b}님이 ${a}님 조직의 법률 문제를 막아 주는 방패가 됐어요. 자문료가 두둑이 오갔어요.`, .5, .4],
-  [['조직 보스'], ['헬스 트레이너', '부사관'], '조직원 훈련', (a, b) => `${b}님이 ${a}님 조직원들의 체력과 규율을 단련시켜 줬어요. 훈련비와 수고비를 두둑이 챙겼어요.`, .45, .35],
-  [['조직 보스', '동네 건달'], ['의사', '간호사'], '비밀 진료', (a, b) => `${b}님이 ${a}님 조직원들의 상처를 조용히 치료해 줬어요. 입막음 값까지 포함된 진료비가 두둑이 오갔어요.`, .4, .4],
+  [['조직 보스', '마피아'], ['건축가'], '재개발 이권', (a, b) => `${a}님이 낡은 동네의 철거를 정리해 줬고 ${b}님은 재개발 설계를 따냈어요. 이권을 나눠 가졌어요.`, .5, .4],
+  [['조직 보스', '마피아'], ['변호사'], '법률 방패', (a, b) => `${b}님이 ${a}님 조직의 법률 문제를 막아 주는 방패가 됐어요. 자문료가 두둑이 오갔어요.`, .5, .4],
+  [['조직 보스', '마피아'], ['헬스 트레이너', '부사관'], '조직원 훈련', (a, b) => `${b}님이 ${a}님 조직원들의 체력과 규율을 단련시켜 줬어요. 훈련비와 수고비를 두둑이 챙겼어요.`, .45, .35],
+  [['조직 보스', '동네 건달', '마피아'], ['의사', '간호사'], '비밀 진료', (a, b) => `${b}님이 ${a}님 조직원들의 상처를 조용히 치료해 줬어요. 입막음 값까지 포함된 진료비가 두둑이 오갔어요.`, .4, .4],
   [['협박 브로커'], ['변호사'], '합의금 중개', (a, b) => `${a}님이 쥔 약점으로 ${b}님이 합의금 협상을 대신 맡았어요. 중개료가 두둑이 오갔어요.`, .5, .4],
   [['협박 브로커'], ['회계사'], '장부 약점', (a, b) => `${b}님이 찾아낸 장부의 허점을 ${a}님이 약점으로 삼아 입막음 값을 받아냈어요. 수수료를 나눠 가졌어요.`, .5, .4],
   [['문자 사기단'], ['개발자', '소프트웨어 엔지니어'], '문자 발송 프로그램', (a, b) => `${b}님이 만든 대량 문자 프로그램을 ${a}님이 가져다 썼어요. 사용료와 수익을 나눠 가졌어요.`, .45, .35],
   [['문자 사기단'], ['영업사원'], '고객 명단 거래', (a, b) => `${b}님이 모아 둔 고객 명단을 ${a}님이 사들였어요. 명단값과 수익이 오갔어요.`, .45, .4],
-  [['정비사'], ['동네 건달', '조직 보스', '밀수왕'], '개조 의뢰', (a, b) => `${b}님의 차량을 ${a}님이 감쪽같이 개조해 줬어요. 개조비와 수고비가 두둑이 오갔어요.`, .4, .35],
+  [['정비사'], ['동네 건달', '조직 보스', '밀수왕', '마피아'], '개조 의뢰', (a, b) => `${b}님의 차량을 ${a}님이 감쪽같이 개조해 줬어요. 개조비와 수고비가 두둑이 오갔어요.`, .4, .35],
   [['교사'], ['동네 건달'], '선도 강연', (a, b) => `${a}님이 아이들 앞에 ${b}님을 초청해 "이렇게 살면 안 된다" 경험담 강연을 부탁했어요. 강연료가 오갔어요.`, .3, .4],
   [['수의사'], ['동네 건달'], '골목 유기견', (a, b) => `${b}님이 골목에서 거둔 유기견들을 ${a}님이 정성껏 치료해 줬어요. 의외의 단골이 생겼어요.`, .3, .35],
   [['웹툰 작가'], ['불법 도박장 주인'], '취재 협조', (a, b) => `${a}님이 도박 웹툰을 그리려고 ${b}님을 찾아가 취재했어요. 협조비와 연재 보너스가 오갔어요.`, .4, .4],
   [['작곡가'], ['화류계 뒷손'], '라운지 음악', (a, b) => `${a}님이 만든 곡이 ${b}님의 유흥가 라운지에 흘러나왔어요. 사용료와 소개비가 오갔어요.`, .4, .4],
-  [['조직 보스'], ['요리사', '제빵사'], '조직 회식', (a, b) => `${a}님이 큰 조직 회식을 ${b}님의 가게에 통째로 맡겼어요. 두둑한 음식값과 소개비가 오갔어요.`, .4, .4]
+  [['조직 보스', '마피아'], ['요리사', '제빵사'], '조직 회식', (a, b) => `${a}님이 큰 조직 회식을 ${b}님의 가게에 통째로 맡겼어요. 두둑한 음식값과 소개비가 오갔어요.`, .4, .4],
+  [['마피아'], ['배우'], '범죄 영화 자문', (a, b) => `${b}님이 출연하는 범죄 영화를 ${a}님이 현장 자문해 줬어요. 자문료와 출연료가 두둑이 오갔어요.`, .4, .4]
 ];
 const synHas = (def, job) => def.includes(job);
 const synAmt = (p, k) => clamp(Math.round((p.job === STREAMER ? p.salary : (p.salary || 1000)) * k / 10) * 10, 200, 5000);   // 스트리머는 연봉이 능력치로 정해져서 0이어도 그대로(최소 200) 계산해요
@@ -3493,7 +3513,7 @@ async function hsSuspect(p){
   p.hs = (p.hs || 0) | 8;
   const go = await ask({title: `${p.name}님 앞에 수상한 사람이 나타났어요`, pend: '갈림길에 선',
     body: '하굣길 골목에서 낯선 사람이 말을 걸어요. "공부는 답답하지 않아? 면접도 졸업장도 필요 없는 돈 되는 일이 있는데, 자퇴하고 우리랑 같이 일해 볼래?" 따라가면 학교를 그만두고 곧장 사회로 나가 어둠의 직업을 얻어요. 대학에는 갈 수 없고, 걸리면 벌금과 전과가 남아요.',
-    buttons: [{label: '거절하고 학교에 다닌다', sub: '아무 일도 일어나지 않아요', value: false, primary: true}, {label: '🕶️ 자퇴하고 따라간다', sub: '학교를 그만두고 바로 취업 칸으로 가요 · 어둠의 직업 15개 중에서 고르기', value: true, dark: true}]});
+    buttons: [{label: '거절하고 학교에 다닌다', sub: '아무 일도 일어나지 않아요', value: false, primary: true}, {label: '🕶️ 자퇴하고 따라간다', sub: '학교를 그만두고 바로 취업 칸으로 가요 · 어둠의 직업 16개 중에서 고르기', value: true, dark: true}]});
   if (!go) { log(`${p.name}님은 수상한 사람의 제안을 거절했어요.`); return false; }
   if (!(await darkJoin(p))) { log(`${p.name}님은 마음을 돌려 학교로 돌아갔어요.`); return false; }
   const a = addStat(p, 4, -1, true);
@@ -3828,7 +3848,7 @@ function bgClean(arr, n){   // 방장: 받은 보고를 검사해요 (범위가 
 function rdQ(t, op, v){ if (rdMine && rdMine.xs.length < 40) rdMine.xs.push([t, op, v]); }
 function rdCash(o, n){ if (G.rd && MODE === 'online' && o !== myP()) rdQ(o.id, 'c', n); else addCash(o, n); }
 function rdAll(op, v){ if (G.rd && MODE === 'online') rdQ('*', op, v); }
-const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l' || x[1] === 't') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || ((x[1] === 'L' || x[1] === 'W' || x[1] === 'D') && typeof x[2] === 'string' && x[2].length < 20));
+const rdOkX = x => Array.isArray(x) && x.length === 3 && (x[0] === '*' || Number.isInteger(x[0])) && (((x[1] === 'c' || x[1] === 'l' || x[1] === 't') && Number.isFinite(x[2]) && Math.abs(x[2]) <= 1e7) || ((x[1] === 'L' || x[1] === 'W' || x[1] === 'D') && typeof x[2] === 'string' && x[2].length < 20) || (x[1] === 'S' && typeof x[2] === 'string' && /^[0-5]:\d{1,2}$/.test(x[2])));
 function rdApplyX(a, x){
   const tg = x[0] === '*' ? G.players.filter(o => o !== a) : G.players.filter(o => o.id === x[0] && o !== a);
   tg.forEach(o => {
@@ -3838,6 +3858,7 @@ function rdApplyX(a, x){
     else if (x[1] === 'L') lawOn(x[2], o);
     else if (x[1] === 'W') { o.wc = Math.max(o.wc || 0, parseInt(String(x[2]).slice(1), 10) || 1); warOn(o); }
     else if (x[1] === 'D') { if (isPres(o)) o.dp = 1; }   // 쿠데타로 쫓겨난 대통령
+    else if (x[1] === 'S') { const [si, n] = String(x[2]).split(':').map(Number); if (si >= 0 && si <= 5 && n > 0) addStat(o, si, -Math.min(n, o.pr[si] || 0), true); }   // 마피아에게 빼앗긴 능력치
   });
 }
 function rdAnnounce(text){
@@ -5144,7 +5165,7 @@ const RULES = '<div class="rules">' +
   '<li><b>전쟁</b>: 취업한 뒤 사건 칸에서 아주 드물게 전쟁이 일어나요. 남성이고 체력이 ' + WAR_STR + ' 이상인 직장인은 ' + WAR_TURNS + '턴 동안 강제로 군인이 되고 월급(연봉)이 2배가 돼요. 군인으로 있는 동안은 승진, 직업 시너지, 정치 활동, 불법 일을 쉬고, 기간이 끝나면 원래 직업과 연봉으로 돌아와요. 은퇴가 가까운 사람은 징집되지 않아요. 전쟁은 한 게임에 최대 ' + WAR_WARS + '번까지만 일어나고, 한 사람이 징집되는 것도 최대 ' + WAR_MAX + '번이에요.</li>' +
   '<li><b>세계 사건</b>: 취업한 사람이 사건 칸에 멈추면 가끔(' + Math.round(WORLD_P * 100) + '%) 모든 플레이어에게 영향을 주는 사건이 일어나요. 경제 호황·불황, 집값 폭등·폭락, 금리 인상·인하, 팬데믹, 태풍·폭우 피해, 복권 열풍, 재난지원금, AI 혁명, 부유세, 월드컵·문화 축제·달리기 열풍, 유가 폭등·한류 열풍·해킹 사고·대지진·코인 광풍·베이비붐·올림픽·e스포츠 열풍 같은 ' + WORLD.length + '가지가 있어요. 집이 있는지, 빚이 있는지, 일을 하는지, 체력이 어떤지, 어떤 직업인지에 따라 이득을 보는 사람과 손해를 보는 사람이 갈려요. 한 게임에 최대 ' + WORLD_MAX + '번까지, 같은 사건은 한 번만 일어나요.</li>' +
   '<li><b>쿠데타</b>: 장교가 있고 다른 플레이어 중에 대통령이 있으면, 장교가 사건 칸에 멈췄을 때 가끔(' + Math.round(COUP_P * 100) + '%) 쿠데타를 일으킬 기회가 나와요. 룰렛에서 소위 3 · 소령 4 · 대령 5 이하가 나오면 성공해서 장교가 대통령이 되고, 원래 대통령은 쫓겨나 새 직업을 골라요. 실패하면 군에서 쫓겨나 직업을 새로 구해야 해요. 전쟁 중인 군인은 쿠데타를 일으킬 수 없어요.</li>' +
-  '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 15개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 단 <b>마약왕은 예외</b>라서, 대신 걸릴 확률이 40%에서 시작해 일을 벌일 때마다 10%p씩 올라가요(최대 90%). 붙잡히면 다시 40%에서 시작해요. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 한편 어둠의 직업은 사건 칸에 멈추면 약 30% 확률로 <b>큰 건</b>이 터져서, 다른 사람의 돈이 아니라 바깥에서 들어오는 돈을 기본 수입의 0.8~1.6배만큼 받아요(붙잡힐 일이 없어요). 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
+  '<li><b>어둠의 루트</b>: 대학 없이 백수가 된 뒤 구직에서 한 번 떨어지거나 구직을 쉬면, 구직 목록에 어둠의 루트 버튼이 나와요. 면접 없이 어둠의 직업 16개 중 하나를 고를 수 있어요. 정산일마다 다른 플레이어의 돈을 털어서 벌지만(상대 현금의 30%까지, 고위험·고수익 직업은 40%까지), 일을 벌이면 <b>검거 룰렛</b>을 돌려요. 플레이어 중에 <b>경찰관</b>이 있으면 걸릴 확률이 20%p 올라가요. 어둠의 직업 중 마약왕·화류계 뒷손·밀수왕·조직 보스·협박 브로커·마피아는 <b>고위험·고수익</b>이라 걸릴 확률이 30~50%로 높은 대신 한 번에 훨씬 크게 벌어요. 그중 <b>마피아</b>는 돈이 아니라 <b>상대의 가장 높은 능력치</b>를 빼앗아요. 정산일마다 최대 2명에게서 그 능력치의 10%(1~4점)를 빼앗고, 빼앗은 만큼 내 같은 능력치가 올라요(능력치가 3 이상인 사람만 노릴 수 있어요). 같은 사람을 <b>세 번 털면 무조건 붙잡혀요</b>. 단 <b>마약왕은 예외</b>라서, 대신 걸릴 확률이 40%에서 시작해 일을 벌일 때마다 10%p씩 올라가요(최대 90%). 붙잡히면 다시 40%에서 시작해요. 붙잡히면 벌금·직업 상실·두 턴 쉬기·성격 -2·<b>전과</b>가 남고, 전과가 있으면 취업·연애·결혼이 어려워지고 공직·경찰·군인은 못 가요. 전과 1회마다 최종 점수 -6점이에요. 한편 어둠의 직업은 사건 칸에 멈추면 약 30% 확률로 <b>큰 건</b>이 터져서, 다른 사람의 돈이 아니라 바깥에서 들어오는 돈을 기본 수입의 0.8~1.6배만큼 받아요(붙잡힐 일이 없어요). 언제든 <b>자수</b>하면 전과 없이 정직한 길로 돌아갈 수 있어요. 고등학교 사건 칸에서는 5% 확률로 수상한 사람이 나타나서, 따라가면 자퇴하고 곧장 어둠의 직업을 얻을 수 있어요.</li>' +
   '<li><b>국회의원</b>(당 대표·대통령 포함)은 가끔 법률 30개 중 무작위 4개가 안건으로 올라와요. 하나를 고르면 모든 플레이어에게 적용돼요. <b>대통령</b>은 ' + PRES_TURNS + '턴 뒤 임기가 끝나고, 대학 없이 갈 수 있는 직업 중 하나를 골라 승진 한 번을 한 직급으로 은퇴할 때까지 일해요.</li></ul>' +
   '<h3>💰 돈</h3><ul>' +
   '<li>취업·결혼·집 대출은 룰렛을 한 번 더 돌려 <b>기준 숫자 이하</b>면 성공이에요.</li>' +
